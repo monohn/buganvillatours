@@ -3,6 +3,11 @@ venv/
 env/
 .venv/
 
+# Variables de entorno y secretos de producción
+.env
+.env.*
+!.env.example
+
 # Cache de Python
 __pycache__/
 *.py[cod]
@@ -16,3 +21,6 @@ __pycache__/
 
 # Logs y bases de datos locales
 *.log
+*.db
+*.sqlite
+*.sqlite3

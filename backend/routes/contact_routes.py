@@ -1,13 +1,19 @@
 from flask import Blueprint, request, jsonify
 from backend.services.contact_service import ContactService
-from backend.security import rate_limit
+from backend.security import rate_limit, check_honeypot, verify_captcha_if_configured
 
 contact_bp = Blueprint("contact", __name__, url_prefix="/api/contact")
 
+
 @contact_bp.route("", methods=["POST"])
-@rate_limit(max_requests=15, window_seconds=60)
+@rate_limit(max_requests=10, window_seconds=60)
 def send_contact():
     data = request.get_json() or {}
+    if not check_honeypot(data):
+        return jsonify({"success": False, "error": "Solicitud rechazada por filtro anti-spam."}), 400
+    if not verify_captcha_if_configured(data):
+        return jsonify({"success": False, "error": "Verificación de seguridad Captcha fallida."}), 400
+
     try:
         res = ContactService.save_message(
             name=data.get("name", ""),

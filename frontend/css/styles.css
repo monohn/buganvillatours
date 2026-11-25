@@ -3179,3 +3179,191 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   PROFILE CUSTOMIZATION: AVATAR UPLOADER, THEME SELECTOR & DARK MODE
+   ========================================================================== */
+.user-avatar-dot,
+.dash-avatar-circle {
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  flex-shrink: 0;
+}
+
+.avatar-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.avatar-preview-lg {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  background-size: cover;
+  background-position: center;
+  border: 2px solid var(--accent-gold);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.theme-selector-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.theme-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-medium);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.theme-option-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.twofa-toggle-box {
+  padding: 14px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
+}
+
+/* Dark Theme ("Vista Negra") */
+body.theme-dark {
+  --bg-body: #0E0716;
+  --bg-surface: #170C24;
+  --bg-subtle: #1D102C;
+  --bg-elevated: #221336;
+  --text-main: #F6F3FA;
+  --text-muted: #C4B7D6;
+  --text-dim: #9785AF;
+  --border-light: rgba(255, 255, 255, 0.1);
+  --border-medium: rgba(255, 255, 255, 0.2);
+  --glass-bg: rgba(23, 12, 36, 0.9);
+  --primary-soft: rgba(168, 85, 247, 0.18);
+}
+
+body.theme-dark .site-header {
+  background: rgba(14, 7, 22, 0.94);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+body.theme-dark .nav-link {
+  color: #E4DDF0;
+}
+
+body.theme-dark .currency-pill-btn,
+body.theme-dark .user-pill-btn,
+body.theme-dark .nav-plan-btn {
+  background: #1D102C;
+  color: #F6F3FA;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+body.theme-dark .currency-dropdown,
+body.theme-dark .user-dropdown,
+body.theme-dark .mobile-drawer,
+body.theme-dark .plan-drawer {
+  background: #170C24;
+  color: #F6F3FA;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body.theme-dark .dashboard-sidebar,
+body.theme-dark .kpi-card,
+body.theme-dark .dash-table-card,
+body.theme-dark .auth-card,
+body.theme-dark .wizard-container,
+body.theme-dark .modal-card,
+body.theme-dark .pkg-card,
+body.theme-dark .planner-card,
+body.theme-dark .mision-card,
+body.theme-dark .vision-card,
+body.theme-dark .val-item,
+body.theme-dark .faq-item,
+body.theme-dark .contact-info-card {
+  background: #170C24;
+  color: #F6F3FA;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+body.theme-dark .dashboard-main-area,
+body.theme-dark .auth-page-wrap,
+body.theme-dark .wizard-page-wrap,
+body.theme-dark .institutional-section,
+body.theme-dark .packages-section,
+body.theme-dark .faq-section,
+body.theme-dark .contact-section {
+  background: #0E0716;
+}
+
+body.theme-dark .form-input,
+body.theme-dark select.form-input {
+  background: #12081D;
+  color: #F6F3FA;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+body.theme-dark .btn-outline-dark {
+  background: #1D102C;
+  color: #F6F3FA;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+body.theme-dark .btn-secondary {
+  background: rgba(226, 194, 117, 0.16);
+  color: var(--accent-gold);
+}
+
+body.theme-dark .sidebar-menu-btn:hover,
+body.theme-dark .sidebar-menu-btn.active {
+  background: rgba(226, 194, 117, 0.14);
+  color: var(--accent-gold);
+}
+
+body.theme-dark .theme-option-btn.active {
+  border-color: var(--accent-gold);
+  background: rgba(226, 194, 117, 0.16);
+  color: var(--accent-gold);
+}
+
+body.theme-dark .clean-table th {
+  color: #B4A5CC;
+}
+
+body.theme-dark .clean-table td {
+  color: #F6F3FA;
+}
+
+body.theme-dark .section-title,
+body.theme-dark .dash-header-bar h2,
+body.theme-dark .pkg-title,
+body.theme-dark .kpi-number {
+  color: #FFFFFF;
+}
+

@@ -1,3 +1,6 @@
+import math
+
+
 class CurrencyService:
     # Base is PEN (Soles peruanos)
     EXCHANGE_RATES = {
@@ -44,6 +47,12 @@ class CurrencyService:
             }
         ]
 
+    @staticmethod
+    def ceil_amount(amount: float) -> float:
+        """Round currency conversions up to the next whole integer (e.g. 32.23 -> 33.0)."""
+        two_dec = round(float(amount), 2)
+        return float(math.ceil(two_dec))
+
     @classmethod
     def convert_from_pen(cls, amount_pen: float, target_currency: str = "PEN") -> dict:
         cur = (target_currency or "PEN").upper().strip()
@@ -51,7 +60,7 @@ class CurrencyService:
             cur = "PEN"
 
         rate = cls.EXCHANGE_RATES[cur]
-        converted = round(float(amount_pen) * rate, 2)
+        converted = cls.ceil_amount(float(amount_pen) * rate)
         sym = cls.CURRENCY_SYMBOLS[cur]
 
         return {

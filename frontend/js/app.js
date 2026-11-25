@@ -5,8 +5,8 @@
  * ============================================================================
  */
 
-const API_BASE = (window.location.protocol === 'file:' || window.location.port !== '5000')
-  ? 'http://127.0.0.1:5000/api'
+const API_BASE = (window.location.protocol === 'file:' || ['5500', '3000', '8080'].includes(window.location.port))
+  ? 'http://127.0.0.1:5050/api'
   : '/api';
 
 const COMPANY = {
@@ -29,15 +29,16 @@ const CURRENCIES = {
 
 let currentCurrency = localStorage.getItem('buganvilla_currency') || 'PEN';
 
-function formatMoney(amountInPen, code = null) {
-  const cur = CURRENCIES[code || currentCurrency] || CURRENCIES.PEN;
-  const converted = Math.round(Number(amountInPen) * cur.rate * 100) / 100;
-  return `${cur.symbol} ${converted.toFixed(2)}`;
-}
-
 function convertToCurrency(amountInPen, code = null) {
   const cur = CURRENCIES[code || currentCurrency] || CURRENCIES.PEN;
-  return Math.round(Number(amountInPen) * cur.rate * 100) / 100;
+  const twoDec = Math.round(Number(amountInPen) * cur.rate * 100) / 100;
+  return Math.ceil(twoDec);
+}
+
+function formatMoney(amountInPen, code = null) {
+  const cur = CURRENCIES[code || currentCurrency] || CURRENCIES.PEN;
+  const converted = convertToCurrency(amountInPen, code);
+  return `${cur.symbol} ${converted.toFixed(2)}`;
 }
 
 function toggleCurrencyDropdown(e) {
@@ -175,6 +176,182 @@ function getStoredPackages() {
   return livePackages;
 }
 
+/* ==========================================================================
+   SECURITY HELPERS: XSS SANITIZATION, CSRF & AUTH FETCH, IDLE TIMEOUT
+   ========================================================================== */
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getCookie(name) {
+  if (!document.cookie) return '';
+  const prefix = name + '=';
+  const parts = document.cookie.split('; ');
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].startsWith(prefix)) {
+      try {
+        return decodeURIComponent(parts[i].slice(prefix.length));
+      } catch (_) {
+        return parts[i].slice(prefix.length);
+      }
+    }
+  }
+  return '';
+}
+
+async function parseResponseJson(res) {
+  const text = await res.text();
+  if (!text) {
+    return {
+      success: false,
+      error: `El servidor respondió sin datos (HTTP ${res.status}). Verifica que el backend Flask esté encendido.`
+    };
+  }
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    return {
+      success: false,
+      error: `Respuesta inválida del servidor (HTTP ${res.status}). Asegúrate de abrir la web desde el servidor Flask o Render.`
+    };
+  }
+}
+
+async function apiFetch(endpoint, options = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  const token = getAuthToken();
+  if (token && !headers['Authorization']) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const csrf = getCookie('buganvilla_csrf_token');
+  if (csrf && options.method && !['GET', 'HEAD', 'OPTIONS'].includes(options.method.toUpperCase())) {
+    headers['X-CSRF-Token'] = csrf;
+  }
+
+  const isFileOrigin = window.location.protocol === 'file:';
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+      credentials: isFileOrigin ? 'omit' : 'same-origin'
+    });
+  } catch (networkErr) {
+    throw new Error(`No se pudo conectar con el servidor backend (${API_BASE}). Si estás usando Live Server, asegúrate de iniciar el backend con ./run_server.sh o abre http://127.0.0.1:5050`);
+  }
+
+  if (res.status === 401 && !options.skipAuthRedirect) {
+    let errData = {};
+    try { errData = await parseResponseJson(res.clone()); } catch (_) {}
+    if (errData.code === 'SESSION_IDLE_TIMEOUT' || errData.code === 'SESSION_REVOKED' || errData.code === 'TOKEN_EXPIRED') {
+      stopIdleMonitor();
+      setCurrentUser(null);
+      alert(errData.error || 'Tu sesión expiró por seguridad. Inicia sesión nuevamente.');
+      navigate('login');
+    }
+  }
+  return res;
+}
+
+const IDLE_ROLE_FALLBACK_MIN = { admin: 10, operador: 10, cliente: 15 };
+let idleTimeoutTimer = null;
+let idleWarningInterval = null;
+let idleSecondsRemaining = 0;
+let currentIdleLimitSec = 900;
+let lastActivitySyncAt = 0;
+let idleListenersAttached = false;
+
+function startIdleMonitor(timeoutMinutes = null) {
+  stopIdleMonitor();
+  const user = getCurrentUser();
+  if (!user) return;
+
+  const mins = Number(timeoutMinutes || localStorage.getItem('buganvilla_idle_min') || IDLE_ROLE_FALLBACK_MIN[user.role] || 10);
+  localStorage.setItem('buganvilla_idle_min', String(mins));
+  currentIdleLimitSec = Math.max(60, mins * 60);
+  resetIdleCountdown();
+
+  if (!idleListenersAttached) {
+    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(evt => {
+      window.addEventListener(evt, handleUserActivity, { passive: true });
+    });
+    idleListenersAttached = true;
+  }
+
+  idleTimeoutTimer = setInterval(() => {
+    if (!getCurrentUser()) {
+      stopIdleMonitor();
+      return;
+    }
+    idleSecondsRemaining -= 1;
+
+    if (idleSecondsRemaining <= 60 && idleSecondsRemaining > 0) {
+      const warnModal = document.getElementById('idleWarningModal');
+      const countdownEl = document.getElementById('idleCountdownText');
+      if (countdownEl) countdownEl.innerText = `${idleSecondsRemaining}s`;
+      if (warnModal && !warnModal.classList.contains('show')) {
+        warnModal.classList.add('show');
+      }
+    }
+
+    if (idleSecondsRemaining <= 0) {
+      logout('idle');
+    }
+  }, 1000);
+}
+
+function handleUserActivity() {
+  if (!getCurrentUser()) return;
+  const now = Date.now();
+  if (now - lastActivitySyncAt < 3000) return;
+  lastActivitySyncAt = now;
+
+  const warnModal = document.getElementById('idleWarningModal');
+  if (warnModal && warnModal.classList.contains('show')) {
+    return; // Require explicit button click if warning is already shown
+  }
+  resetIdleCountdown();
+}
+
+function resetIdleCountdown() {
+  idleSecondsRemaining = currentIdleLimitSec;
+}
+
+async function keepSessionAlive() {
+  const warnModal = document.getElementById('idleWarningModal');
+  if (warnModal) warnModal.classList.remove('show');
+  resetIdleCountdown();
+  try {
+    const res = await apiFetch('/auth/session-status', { method: 'GET' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.data?.idle_timeout_minutes) {
+        currentIdleLimitSec = data.data.idle_timeout_minutes * 60;
+        resetIdleCountdown();
+      }
+    }
+  } catch (_) {}
+}
+
+function stopIdleMonitor() {
+  if (idleTimeoutTimer) {
+    clearInterval(idleTimeoutTimer);
+    idleTimeoutTimer = null;
+  }
+  if (idleWarningInterval) {
+    clearInterval(idleWarningInterval);
+    idleWarningInterval = null;
+  }
+  const warnModal = document.getElementById('idleWarningModal');
+  if (warnModal) warnModal.classList.remove('show');
+}
+
 function getCurrentUser() {
   const u = localStorage.getItem('buganvilla_user');
   try {
@@ -188,13 +365,19 @@ function getAuthToken() {
   return localStorage.getItem('buganvilla_token') || '';
 }
 
-function setCurrentUser(u, token = null) {
+function setCurrentUser(u, token = null, idleTimeoutMinutes = null) {
   if (u) {
     localStorage.setItem('buganvilla_user', JSON.stringify(u));
     if (token) localStorage.setItem('buganvilla_token', token);
+    if (idleTimeoutMinutes) {
+      localStorage.setItem('buganvilla_idle_min', String(idleTimeoutMinutes));
+    }
+    startIdleMonitor(idleTimeoutMinutes);
   } else {
     localStorage.removeItem('buganvilla_user');
     localStorage.removeItem('buganvilla_token');
+    localStorage.removeItem('buganvilla_idle_min');
+    stopIdleMonitor();
   }
   updateNavAuthUI();
 }
@@ -244,6 +427,8 @@ function scrollToSection(sectionId) {
    AUTH & USER MANAGEMENT
    ========================================================================== */
 let pendingRegisterEmail = null;
+let pendingOtpMode = 'verify'; // 'verify' (1st login/register) or '2fa' (login 2FA)
+let pending2faChallengeToken = null;
 
 function updateNavAuthUI() {
   const user = getCurrentUser();
@@ -255,13 +440,88 @@ function updateNavAuthUI() {
     if (userBox) userBox.style.display = 'block';
 
     const nameEl = document.getElementById('navUserName');
-    const avatarEl = document.getElementById('navAvatarLetter');
     if (nameEl) nameEl.innerText = user.name ? user.name.split(' ')[0] : 'Viajero';
-    if (avatarEl) avatarEl.innerText = user.name ? user.name.charAt(0).toUpperCase() : 'U';
+    renderUserAvatar(user.avatar_url, user.name);
+    applyUserTheme(user.theme_preference || localStorage.getItem('buganvilla_theme') || 'light');
   } else {
     if (guestBox) guestBox.style.display = 'block';
     if (userBox) userBox.style.display = 'none';
   }
+}
+
+let pendingAvatarDataUrl = null;
+let selectedThemePreference = localStorage.getItem('buganvilla_theme') || 'light';
+
+function applyUserTheme(theme) {
+  const mode = (theme === 'dark') ? 'dark' : 'light';
+  selectedThemePreference = mode;
+  localStorage.setItem('buganvilla_theme', mode);
+  document.body.classList.toggle('theme-dark', mode === 'dark');
+
+  const btnLight = document.getElementById('btnThemeLight');
+  const btnDark = document.getElementById('btnThemeDark');
+  if (btnLight) btnLight.classList.toggle('active', mode === 'light');
+  if (btnDark) btnDark.classList.toggle('active', mode === 'dark');
+}
+
+function selectThemePreference(theme) {
+  applyUserTheme(theme);
+}
+
+function renderUserAvatar(avatarUrl, name) {
+  const initial = (name || 'U').trim().charAt(0).toUpperCase();
+  const targets = ['navAvatarLetter', 'cSideAvatar', 'pAvatarPreview'];
+  targets.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (avatarUrl) {
+      el.innerText = '';
+      el.style.backgroundImage = `url("${avatarUrl.replace(/"/g, '%22')}")`;
+    } else {
+      el.style.backgroundImage = 'none';
+      el.innerText = initial;
+    }
+  });
+}
+
+function handleAvatarFileChange(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Por favor selecciona una imagen válida (JPG o PNG).');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(loadEvt) {
+    const img = new Image();
+    img.onload = function() {
+      const size = 200;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const minDim = Math.min(img.width, img.height);
+      const sx = (img.width - minDim) / 2;
+      const sy = (img.height - minDim) / 2;
+      ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+
+      pendingAvatarDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const user = getCurrentUser();
+      renderUserAvatar(pendingAvatarDataUrl, user?.name);
+    };
+    img.src = loadEvt.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeAvatarPhoto() {
+  pendingAvatarDataUrl = '';
+  const fileInput = document.getElementById('pAvatarFile');
+  if (fileInput) fileInput.value = '';
+  const user = getCurrentUser();
+  renderUserAvatar('', user?.name);
 }
 
 function toggleUserDropdown() {
@@ -284,33 +544,42 @@ function switchAuthTab(type) {
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const email = document.getElementById('loginEmail').value.trim();
-  const password = document.getElementById('loginPass')?.value || 'diego123';
+  const password = document.getElementById('loginPass')?.value || '';
+  const honeypot = document.getElementById('loginHoneypot')?.value || '';
   const submitBtn = e.target.querySelector('button[type="submit"]');
 
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.innerText = 'Iniciando sesión...';
+    submitBtn.innerText = 'Verificando credenciales...';
   }
 
   try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
+    const res = await apiFetch('/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
+      skipAuthRedirect: true,
+      body: JSON.stringify({ email, password, website_url: honeypot })
     });
-    const data = await res.json();
+    const data = await parseResponseJson(res);
 
     if (!res.ok) {
       if (data.requires_verification) {
         pendingRegisterEmail = email;
-        openOtpModal(email);
-        throw new Error('Debe verificar su correo para activar su cuenta');
+        openOtpModal(email, 'verify');
+        alert(data.error || 'Debes verificar tu correo electrónico antes de ingresar.');
+        return;
       }
       throw new Error(data.error || 'Credenciales inválidas');
     }
 
     const payload = data.data || data;
-    setCurrentUser(payload.user, payload.token);
+    if (data.requires_2fa || payload.requires_2fa) {
+      pendingRegisterEmail = email;
+      pending2faChallengeToken = payload.challenge_token;
+      openOtpModal(email, '2fa');
+      return;
+    }
+
+    setCurrentUser(payload.user, payload.token, payload.idle_timeout_minutes);
     alert(`¡Bienvenido de nuevo, ${payload.user.name}!`);
     navigate('client-dashboard');
   } catch (err) {
@@ -318,7 +587,7 @@ async function handleLoginSubmit(e) {
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerText = 'Iniciar Sesión en Soles';
+      submitBtn.innerText = 'Ingresar al Portal';
     }
   }
 }
@@ -328,7 +597,8 @@ async function handleRegisterSubmit(e) {
   const name = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
   const phone = document.getElementById('regPhone').value.trim();
-  const password = document.getElementById('regPass')?.value || 'viajero123';
+  const password = document.getElementById('regPass')?.value || '';
+  const honeypot = document.getElementById('regHoneypot')?.value || '';
   const submitBtn = e.target.querySelector('button[type="submit"]');
 
   if (submitBtn) {
@@ -337,36 +607,52 @@ async function handleRegisterSubmit(e) {
   }
 
   try {
-    const res = await fetch(`${API_BASE}/auth/register`, {
+    const res = await apiFetch('/auth/register', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, phone, password })
+      skipAuthRedirect: true,
+      body: JSON.stringify({ name, email, phone, password, website_url: honeypot })
     });
-    const data = await res.json();
+    const data = await parseResponseJson(res);
 
     if (!res.ok) {
       throw new Error(data.error || 'Error al crear la cuenta');
     }
 
     pendingRegisterEmail = email;
-    openOtpModal(email);
+    openOtpModal(email, 'verify');
   } catch (err) {
     alert(err.message);
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerText = 'Crear Cuenta Segura';
+      submitBtn.innerText = 'Crear Mi Cuenta';
     }
   }
 }
 
-function openOtpModal(email) {
+function openOtpModal(email, mode = 'verify') {
   pendingRegisterEmail = email;
+  pendingOtpMode = mode;
   const modal = document.getElementById('otpModal');
   const targetEl = document.getElementById('otpEmailTarget');
-  if (targetEl) targetEl.innerText = email;
+  const titleEl = document.getElementById('otpModalTitle');
+  const descEl = document.getElementById('otpModalDesc');
+  const btnEl = document.getElementById('btnConfirmOtp');
 
-  document.querySelectorAll('.otp-digit').forEach(inp => inp.value = '');
+  if (targetEl) targetEl.innerText = email;
+  if (titleEl) {
+    titleEl.innerText = mode === '2fa' ? 'Verificación en 2 Pasos (2FA)' : 'Verifica tu Correo Electrónico';
+  }
+  if (descEl) {
+    descEl.innerHTML = mode === '2fa'
+      ? `Por tu seguridad, ingresa el código 2FA de 6 dígitos enviado a:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`
+      : `Ingresa el código de 6 dígitos que enviamos a:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`;
+  }
+  if (btnEl) {
+    btnEl.innerText = mode === '2fa' ? 'Confirmar Acceso 2FA' : 'Verificar y Activar Cuenta';
+  }
+
+  document.querySelectorAll('.otp-digit').forEach(inp => { inp.value = ''; });
   if (modal) modal.classList.add('show');
   const firstInp = document.querySelector('.otp-digit');
   if (firstInp) firstInp.focus();
@@ -414,28 +700,37 @@ async function submitOtpCode() {
   }
 
   try {
-    const res = await fetch(`${API_BASE}/auth/verify-code`, {
+    let endpoint = '/auth/verify-code';
+    let bodyPayload = { email: pendingRegisterEmail, code: code };
+
+    if (pendingOtpMode === '2fa') {
+      endpoint = '/auth/verify-2fa';
+      bodyPayload = { challenge_token: pending2faChallengeToken, code: code };
+    }
+
+    const res = await apiFetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: pendingRegisterEmail, code: code })
+      skipAuthRedirect: true,
+      body: JSON.stringify(bodyPayload)
     });
-    const data = await res.json();
+    const data = await parseResponseJson(res);
 
     if (!res.ok) {
       throw new Error(data.error || 'Código incorrecto o expirado');
     }
 
     const payload = data.data || data;
-    setCurrentUser(payload.user, payload.token);
+    pending2faChallengeToken = null;
+    setCurrentUser(payload.user, payload.token, payload.idle_timeout_minutes);
     closeOtpModal();
-    alert(`¡Cuenta verificada con éxito! Bienvenido(a) ${payload.user.name}.`);
+    alert(`¡Verificación exitosa! Bienvenido(a) ${payload.user.name}.`);
     navigate('client-dashboard');
   } catch (err) {
     alert(err.message);
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerText = 'Verificar y Activar Cuenta';
+      btn.innerText = pendingOtpMode === '2fa' ? 'Confirmar Acceso 2FA' : 'Verificar y Activar Cuenta';
     }
   }
 }
@@ -443,12 +738,12 @@ async function submitOtpCode() {
 async function resendOtpCode() {
   if (!pendingRegisterEmail) return;
   try {
-    const res = await fetch(`${API_BASE}/auth/resend-code`, {
+    const res = await apiFetch('/auth/resend-code', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: pendingRegisterEmail })
+      skipAuthRedirect: true,
+      body: JSON.stringify({ email: pendingRegisterEmail, purpose: pendingOtpMode })
     });
-    const data = await res.json();
+    const data = await parseResponseJson(res);
     if (!res.ok) throw new Error(data.error || 'No se pudo reenviar el código');
     alert('Nuevo código de verificación enviado a tu correo.');
   } catch (err) {
@@ -456,9 +751,20 @@ async function resendOtpCode() {
   }
 }
 
-function logout() {
+async function logout(reason = 'manual') {
+  try {
+    if (getAuthToken() || getCurrentUser()) {
+      await apiFetch('/auth/logout', { method: 'POST', skipAuthRedirect: true });
+    }
+  } catch (_) {}
+  stopIdleMonitor();
   setCurrentUser(null);
-  navigate('home');
+  if (reason === 'idle') {
+    alert('Tu sesión se cerró automáticamente por inactividad para proteger tu cuenta.');
+    navigate('login');
+  } else {
+    navigate('home');
+  }
 }
 
 function toggleMobileNav() {
@@ -572,26 +878,26 @@ function renderHomePackages(filterKey = 'all') {
     return `
       <div class="pkg-card reveal-up">
         <div class="pkg-img-wrap">
-          <img src="${pkg.image}" alt="${pkg.name}" class="pkg-img" loading="lazy" referrerpolicy="no-referrer">
-          <div class="pkg-badge-float">${pkg.category.toUpperCase()}</div>
-          <button class="pkg-bookmark-btn ${isSaved ? 'active' : ''}" onclick="toggleWishlist(${pkg.id}, event)" title="${isSaved ? 'Quitar de Mi Viaje' : 'Guardar en Mi Viaje'}" aria-label="Guardar en Mi Viaje">
+          <img src="${escapeHtml(pkg.image)}" alt="${escapeHtml(pkg.name)}" class="pkg-img" loading="lazy" referrerpolicy="no-referrer">
+          <div class="pkg-badge-float">${escapeHtml((pkg.category || 'tour').toUpperCase())}</div>
+          <button class="pkg-bookmark-btn ${isSaved ? 'active' : ''}" onclick="toggleWishlist(${Number(pkg.id)}, event)" title="${isSaved ? 'Quitar de Mi Viaje' : 'Guardar en Mi Viaje'}" aria-label="Guardar en Mi Viaje">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="${isSaved ? '#E2C275' : 'none'}" stroke="${isSaved ? '#E2C275' : 'currentColor'}" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
           </button>
         </div>
         <div class="pkg-body">
           <div class="pkg-meta-row">
-            <span>${pkg.duration}</span>
+            <span>${escapeHtml(pkg.duration)}</span>
             <span>•</span>
             <span style="color: var(--accent-teal); font-weight: 600;">Salidas Diarias</span>
           </div>
-          <h3 class="pkg-title">${pkg.name}</h3>
-          <p class="pkg-desc">${pkg.description}</p>
+          <h3 class="pkg-title">${escapeHtml(pkg.name)}</h3>
+          <p class="pkg-desc">${escapeHtml(pkg.description)}</p>
           
           <ul class="pkg-features">
-            ${pkg.highlights.map(h => `
+            ${(pkg.highlights || []).map(h => `
               <li class="pkg-feature-item">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
-                <span>${h}</span>
+                <span>${escapeHtml(h)}</span>
               </li>
             `).join('')}
           </ul>
@@ -600,10 +906,10 @@ function renderHomePackages(filterKey = 'all') {
             <div class="pkg-price-box">
               <span class="pkg-price-label">Tarifa por persona</span>
               <div class="pkg-price-soles">
-                ${formattedPrice} <span>${curCode}</span>
+                ${escapeHtml(formattedPrice)} <span>${escapeHtml(curCode)}</span>
               </div>
             </div>
-            <button class="btn btn-primary btn-sm btn-glow" onclick="startBookingFlow(${pkg.id})">
+            <button class="btn btn-primary btn-sm btn-glow" onclick="startBookingFlow(${Number(pkg.id)})">
               Reservar
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.71 12l-8.86-7.85-1.42 1.42L16.86 11H5v2z"/></svg>
             </button>
@@ -965,18 +1271,24 @@ async function handleContactSubmit(e) {
   const name = document.getElementById('cName')?.value.trim();
   const email = document.getElementById('cEmail')?.value.trim();
   const phone = document.getElementById('cPhone')?.value.trim() || '';
-  const message = document.getElementById('cMessage')?.value.trim();
+  const message = (document.getElementById('cMsg') || document.getElementById('cMessage'))?.value.trim() || '';
+  const honeypot = document.getElementById('contactHoneypot')?.value || '';
 
   try {
-    await fetch(`${API_BASE}/contact`, {
+    const res = await apiFetch('/contact', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, phone, message })
+      skipAuthRedirect: true,
+      body: JSON.stringify({ name, email, phone, message, website_url: honeypot })
     });
-  } catch (_) {}
-
-  alert(`¡Gracias ${name}! Tu solicitud ha sido enviada a reservas@buganvillatours.com.pe. Un coordinador se comunicará contigo vía WhatsApp en breve.`);
-  e.target.reset();
+    const data = await parseResponseJson(res);
+    if (!res.ok) {
+      throw new Error(data.error || 'No se pudo enviar el mensaje.');
+    }
+    alert(`¡Gracias ${name}! Tu solicitud ha sido enviada a reservas@buganvillatours.com.pe. Un coordinador se comunicará contigo vía WhatsApp en breve.`);
+    e.target.reset();
+  } catch (err) {
+    alert(err.message || 'Ocurrió un error al enviar tu consulta.');
+  }
 }
 
 /* ==========================================================================
@@ -989,7 +1301,8 @@ let bookingWizard = {
   notes: '',
   titular: { name: '', doc: '', phone: '', email: '' },
   method: 'yape',
-  totalPen: 0
+  totalPen: 0,
+  accessToken: ''
 };
 
 function startBookingFlow(pkgId) {
@@ -1135,24 +1448,24 @@ function renderSummaryStep() {
 
   box.innerHTML = `
     <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-light);">
-      <img src="${p.image}" alt="${p.name}" style="width: 72px; height: 54px; object-fit: cover; border-radius: var(--radius-sm);" onerror="this.src='https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG/960px-Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG'">
+      <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" style="width: 72px; height: 54px; object-fit: cover; border-radius: var(--radius-sm);" onerror="this.src='https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG/960px-Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG'">
       <div>
-        <h4 style="font-size: 1.15rem; color: var(--primary); margin-bottom: 2px;">${p.name}</h4>
-        <p style="font-size: 0.85rem; color: var(--text-dim); margin: 0;">Duración: ${p.duration} · Operado por Buganvilla Tours EIRL</p>
+        <h4 style="font-size: 1.15rem; color: var(--primary); margin-bottom: 2px;">${escapeHtml(p.name)}</h4>
+        <p style="font-size: 0.85rem; color: var(--text-dim); margin: 0;">Duración: ${escapeHtml(p.duration)} · Operado por Buganvilla Tours EIRL</p>
       </div>
     </div>
 
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
-      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Fecha Seleccionada:</span><br><strong>${bookingWizard.date}</strong></div>
-      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Cantidad de Viajeros:</span><br><strong>${bookingWizard.pax} ${bookingWizard.pax === 1 ? 'Persona' : 'Personas'}</strong></div>
-      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Titular de Reserva:</span><br><strong>${t.name} (Doc: ${t.doc})</strong></div>
-      <div><span style="font-size: 0.82rem; color: var(--text-dim);">WhatsApp / Email:</span><br><strong>${t.phone}</strong></div>
+      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Fecha Seleccionada:</span><br><strong>${escapeHtml(bookingWizard.date)}</strong></div>
+      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Cantidad de Viajeros:</span><br><strong>${Number(bookingWizard.pax)} ${bookingWizard.pax === 1 ? 'Persona' : 'Personas'}</strong></div>
+      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Titular de Reserva:</span><br><strong>${escapeHtml(t.name)} (Doc: ${escapeHtml(t.doc)})</strong></div>
+      <div><span style="font-size: 0.82rem; color: var(--text-dim);">WhatsApp / Email:</span><br><strong>${escapeHtml(t.phone)}</strong></div>
     </div>
 
     <div style="background: var(--sand-50); padding: 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
       <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-        <span>Tarifa oficial (${bookingWizard.pax} x ${formattedUnit}):</span>
-        <strong>${formattedTotal}</strong>
+        <span>Tarifa oficial (${Number(bookingWizard.pax)} x ${escapeHtml(formattedUnit)}):</span>
+        <strong>${escapeHtml(formattedTotal)}</strong>
       </div>
       <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.88rem;">
         <span>Impuestos y tasas turísticas DIRCETUR:</span>
@@ -1164,8 +1477,8 @@ function renderSummaryStep() {
       </div>
       <hr style="border: 0; border-top: 1px solid var(--border-light); margin: 10px 0;">
       <div style="display: flex; justify-content: space-between; font-size: 1.35rem; font-weight: 800; color: var(--primary);">
-        <span>Total a Pagar (${currentCurrency}):</span>
-        <span>${formattedTotal}</span>
+        <span>Total a Pagar (${escapeHtml(currentCurrency)}):</span>
+        <span>${escapeHtml(formattedTotal)}</span>
       </div>
     </div>
   `;
@@ -1246,9 +1559,8 @@ async function processPayment(methodTitle) {
     const token = getAuthToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const bRes = await fetch(`${API_BASE}/bookings`, {
+    const bRes = await apiFetch('/bookings', {
       method: 'POST',
-      headers: headers,
       body: JSON.stringify(bookingPayload)
     });
 
@@ -1256,15 +1568,18 @@ async function processPayment(methodTitle) {
       const bData = await bRes.json();
       const bObj = bData.data || bData;
       bookingRef = bObj.reference_code || bookingRef;
+      bookingWizard.accessToken = bObj.access_token || '';
       if (bObj.total_formatted) finalTotalFormatted = bObj.total_formatted;
 
-      await fetch(`${API_BASE}/payments/process`, {
+      await apiFetch('/payments/process', {
         method: 'POST',
-        headers: headers,
+        headers: bookingWizard.accessToken ? { 'X-Booking-Token': bookingWizard.accessToken } : {},
         body: JSON.stringify({
           reference_code: bookingRef,
+          access_token: bookingWizard.accessToken,
           method: methodTitle.toLowerCase().replace(/\s+/g, '_'),
           currency: currentCurrency,
+          approval_code: document.getElementById('yapeTokenInput')?.value || document.getElementById('plinTokenInput')?.value || 'SIM-849201',
           operation_code: document.getElementById('yapeTokenInput')?.value || document.getElementById('plinTokenInput')?.value || 'SIM-849201'
         })
       });
@@ -1292,8 +1607,21 @@ function downloadVoucher() {
 }
 
 /* ==========================================================================
-   CLIENT DASHBOARD ("MIS RESERVAS")
+   CLIENT DASHBOARD ("MIS RESERVAS" & PERFIL)
    ========================================================================== */
+function switchClientView(tabKey) {
+  ['home', 'bookings', 'profile'].forEach(k => {
+    const el = document.getElementById(`cTab-${k}`);
+    const btn = document.getElementById(`cBtn-${k}`);
+    if (el) el.style.display = (k === tabKey) ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', k === tabKey);
+  });
+
+  if (tabKey === 'profile') {
+    refreshClientProfileData();
+  }
+}
+
 async function initClientDashboard() {
   const user = getCurrentUser();
   if (!user) {
@@ -1301,55 +1629,188 @@ async function initClientDashboard() {
     return;
   }
 
-  const welcomeEl = document.getElementById('clientWelcomeName');
-  if (welcomeEl) welcomeEl.innerText = user.name;
+  const sideName = document.getElementById('cSideName');
+  const greetingName = document.getElementById('clientGreetingName');
+  if (sideName) sideName.innerText = user.name || 'Cliente';
+  if (greetingName) greetingName.innerText = user.name ? user.name.split(' ')[0] : 'Viajero';
 
-  const container = document.getElementById('clientBookingsTableBody');
-  if (!container) return;
+  pendingAvatarDataUrl = null;
+  renderUserAvatar(user.avatar_url, user.name);
+  applyUserTheme(user.theme_preference || localStorage.getItem('buganvilla_theme') || 'light');
+  populateProfileFields(user);
 
-  container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px;">Cargando tus reservas...</td></tr>`;
+  const container = document.getElementById('clientBookingsTable') || document.getElementById('clientBookingsTableBody');
+  const fullContainer = document.getElementById('clientFullBookingsTable');
+  if (container) {
+    container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px;">Cargando tus reservas seguras...</td></tr>`;
+  }
 
   try {
-    const token = getAuthToken();
-    const res = await fetch(`${API_BASE}/bookings/my-bookings?email=${encodeURIComponent(user.email)}`, {
-      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-    });
-    const data = await res.json();
+    const res = await apiFetch('/bookings/my-bookings', { method: 'GET' });
+    if (!res.ok) throw new Error('No autorizado');
+    const data = await parseResponseJson(res);
     const list = data.data || [];
 
+    const kpiUp = document.getElementById('cKpiUpcoming');
+    const kpiDone = document.getElementById('cKpiCompleted');
+    if (kpiUp) kpiUp.innerText = String(list.filter(b => b.status === 'confirmada' || b.status === 'pendiente').length);
+    if (kpiDone) kpiDone.innerText = String(list.filter(b => b.status === 'completada').length);
+
     if (list.length === 0) {
-      container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 32px; color: var(--text-dim);">No tienes reservas registradas aún. <a href="#home" onclick="navigate('home')" style="color: var(--primary); font-weight: 700;">Explorar Paquetes</a></td></tr>`;
+      const emptyHtml = `<tr><td colspan="7" style="text-align: center; padding: 32px; color: var(--text-dim);">No tienes reservas registradas aún. <a href="#home" onclick="navigate('home')" style="color: var(--primary); font-weight: 700;">Ver Paquetes</a></td></tr>`;
+      if (container) container.innerHTML = emptyHtml;
+      if (fullContainer) fullContainer.innerHTML = emptyHtml;
       return;
     }
 
-    container.innerHTML = list.map(b => {
+    const rowsHtml = list.map(b => {
       const isConfirmed = b.status === 'confirmada' || b.status === 'completada';
       const badgeCls = isConfirmed ? 'badge-teal' : 'badge-gold';
-      const badgeText = isConfirmed ? 'Confirmada' : (b.status === 'pendiente' ? 'Pendiente' : b.status);
-      const pkgTitle = b.package_name || b.package?.name || 'Tour en Ica';
-      const totalAmount = b.total_formatted || formatMoney(b.total_amount_pen || b.total_amount || 0, b.currency);
+      const badgeText = isConfirmed ? 'Confirmada' : (b.status === 'pendiente' ? 'Pendiente' : escapeHtml(b.status));
+      const pkgTitle = escapeHtml(b.package_name || b.package?.name || 'Tour en Ica');
+      const totalAmount = escapeHtml(b.total_formatted || formatMoney(b.total_amount_pen || b.total_amount || 0, b.currency));
+      const refSafe = escapeHtml(b.reference_code);
 
-      const waMsg = encodeURIComponent(`Hola Buganvilla Tours, consulto sobre mi reserva ${b.reference_code} (${pkgTitle}).`);
+      const waMsg = encodeURIComponent(`Hola Buganvilla Tours, consulto sobre mi reserva ${b.reference_code} (${b.package_name || 'Tour'}).`);
       const waUrl = `https://wa.me/${COMPANY.whatsappRaw}?text=${waMsg}`;
 
       return `
         <tr>
-          <td><strong style="color: var(--primary);">${b.reference_code}</strong></td>
+          <td><strong style="color: var(--primary);">${refSafe}</strong></td>
           <td>${pkgTitle}</td>
-          <td>${b.booking_date}</td>
-          <td>${b.travelers || 1} Personas</td>
+          <td>${escapeHtml(b.booking_date)}</td>
+          <td>${Number(b.travelers) || 1} Personas</td>
           <td><strong>${totalAmount}</strong></td>
           <td><span class="badge ${badgeCls}">${badgeText}</span></td>
           <td>
-            <a href="${waUrl}" target="_blank" class="btn btn-sm btn-outline-dark" style="padding: 4px 10px; font-size: 0.78rem;">
+            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark" style="padding: 4px 10px; font-size: 0.78rem;">
               WhatsApp
             </a>
           </td>
         </tr>
       `;
     }).join('');
+
+    if (container) container.innerHTML = rowsHtml;
+    if (fullContainer) fullContainer.innerHTML = rowsHtml;
   } catch (err) {
-    container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--accent-red);">Error al cargar las reservas.</td></tr>`;
+    if (container) {
+      container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-dim);">Inicia sesión nuevamente para ver tus reservas.</td></tr>`;
+    }
+  }
+}
+
+function populateProfileFields(user) {
+  if (!user) return;
+  const pName = document.getElementById('pName');
+  const pPhone = document.getElementById('pPhone');
+  const pDocType = document.getElementById('pDocType');
+  const pDocNumber = document.getElementById('pDocNumber');
+  const p2fa = document.getElementById('pTwoFactorToggle');
+  const secEmail = document.getElementById('secEmail');
+
+  if (pName) pName.value = user.name || '';
+  if (pPhone) pPhone.value = user.phone || '';
+  if (pDocType) pDocType.value = user.document_type || 'DNI';
+  if (pDocNumber) pDocNumber.value = user.document_number || '';
+  if (p2fa) p2fa.checked = Boolean(user.two_factor_enabled);
+  if (secEmail) secEmail.value = user.email || '';
+}
+
+async function refreshClientProfileData() {
+  try {
+    const res = await apiFetch('/auth/profile', { method: 'GET' });
+    if (res.ok) {
+      const pData = (await parseResponseJson(res)).data;
+      if (pData) {
+        setCurrentUser(pData, getAuthToken());
+        populateProfileFields(pData);
+        renderUserAvatar(pData.avatar_url, pData.name);
+        applyUserTheme(pData.theme_preference || 'light');
+      }
+    }
+  } catch (_) {}
+}
+
+async function handleSaveProfile(e) {
+  e.preventDefault();
+  const name = document.getElementById('pName')?.value.trim();
+  const phone = document.getElementById('pPhone')?.value.trim();
+  const document_type = document.getElementById('pDocType')?.value || 'DNI';
+  const document_number = document.getElementById('pDocNumber')?.value.trim() || '';
+
+  const payload = {
+    name,
+    phone,
+    document_type,
+    document_number,
+    theme_preference: selectedThemePreference
+  };
+  if (pendingAvatarDataUrl !== null) {
+    payload.avatar_url = pendingAvatarDataUrl;
+  }
+
+  try {
+    const res = await apiFetch('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el perfil');
+    const updatedUser = data.data;
+    pendingAvatarDataUrl = null;
+    setCurrentUser(updatedUser, getAuthToken());
+    populateProfileFields(updatedUser);
+    renderUserAvatar(updatedUser.avatar_url, updatedUser.name);
+    applyUserTheme(updatedUser.theme_preference);
+    alert('Perfil y preferencias guardados correctamente.');
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function handleToggle2FA(enabled) {
+  try {
+    const res = await apiFetch('/auth/security-settings', {
+      method: 'PUT',
+      body: JSON.stringify({ two_factor_enabled: Boolean(enabled) })
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'Error al actualizar 2FA');
+    const u = data.data;
+    setCurrentUser(u, getAuthToken());
+    populateProfileFields(u);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function handleUpdateCredentials(e) {
+  e.preventDefault();
+  const newEmail = document.getElementById('secEmail')?.value.trim();
+  const currentPassword = document.getElementById('secCurrentPass')?.value || '';
+  const newPassword = document.getElementById('secNewPass')?.value || '';
+
+  try {
+    const res = await apiFetch('/auth/security-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        new_email: newEmail,
+        current_password: currentPassword,
+        new_password: newPassword
+      })
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudieron actualizar las credenciales');
+
+    const updatedUser = data.data;
+    setCurrentUser(updatedUser, data.token || getAuthToken(), data.idle_timeout_minutes);
+    populateProfileFields(updatedUser);
+    document.getElementById('secCurrentPass').value = '';
+    document.getElementById('secNewPass').value = '';
+    alert('Correo / contraseña actualizados correctamente.');
+  } catch (err) {
+    alert(err.message);
   }
 }
 
@@ -1357,6 +1818,10 @@ async function initClientDashboard() {
    INITIALIZATION ON DOM READY
    ========================================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
+  // Apply saved theme immediately
+  const savedTheme = getCurrentUser()?.theme_preference || localStorage.getItem('buganvilla_theme') || 'light';
+  applyUserTheme(savedTheme);
+
   // Sync currency UI
   const cur = CURRENCIES[currentCurrency] || CURRENCIES.PEN;
   const flagEl = document.getElementById('curFlag');
@@ -1371,6 +1836,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   initScrollProgress();
   initScrollReveal();
   initQuotesCarousel();
+
+  // Verify active backend session & start role-based idle timer if logged in
+  if (getCurrentUser() && getAuthToken()) {
+    try {
+      const sRes = await apiFetch('/auth/session-status', { method: 'GET', skipAuthRedirect: true });
+      if (sRes.ok) {
+        const sData = (await sRes.json()).data;
+        startIdleMonitor(sData?.idle_timeout_minutes);
+      } else {
+        setCurrentUser(null);
+      }
+    } catch (_) {
+      startIdleMonitor();
+    }
+  }
 
   await loadLivePackages();
 

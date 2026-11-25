@@ -1,15 +1,25 @@
 import json
-import random
-import string
+import secrets
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
 
+
+def mask_sensitive(value: str, visible_tail: int = 4) -> str:
+    """Mask PII strings (e.g. DNI/passport/phone) preserving only the trailing characters."""
+    if not value:
+        return ""
+    clean = str(value).strip()
+    if len(clean) <= visible_tail:
+        return "*" * len(clean)
+    return "*" * (len(clean) - visible_tail) + clean[-visible_tail:]
+
+
 class User(db.Model):
     __tablename__ = "users"
-    
+
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
@@ -17,37 +27,103 @@ class User(db.Model):
     document_type = db.Column(db.String(20), default="DNI")
     document_number = db.Column(db.String(30), nullable=True)
     password_hash = db.Column(db.String(256), nullable=False)
-    role = db.Column(db.String(20), default="cliente")
+    role = db.Column(db.String(20), default="cliente")  # 'cliente', 'operador', 'admin'
     is_active = db.Column(db.Boolean, default=True)
-    
-    # Email Verification Security
+
+    # Email OTP Verification & 2FA Security
     is_verified = db.Column(db.Boolean, default=False)
-    verification_code = db.Column(db.String(10), nullable=True)
+    verification_code_hash = db.Column(db.String(128), nullable=True)
     verification_code_expires_at = db.Column(db.DateTime, nullable=True)
-    
+    otp_attempts = db.Column(db.Integer, default=0)
+    last_otp_sent_at = db.Column(db.DateTime, nullable=True)
+    two_factor_enabled = db.Column(db.Boolean, default=False)
+    avatar_url = db.Column(db.Text, nullable=True)
+    theme_preference = db.Column(db.String(20), default="light")
+
+    # Brute-Force Lockout & Login Audit
+    failed_login_attempts = db.Column(db.Integer, default=0)
+    locked_until = db.Column(db.DateTime, nullable=True)
+    last_login_ip = db.Column(db.String(64), nullable=True)
+    last_login_at = db.Column(db.DateTime, nullable=True)
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     bookings = db.relationship("Booking", backref="user", lazy=True)
+    sessions = db.relationship("UserSession", backref="user", lazy=True, cascade="all, delete-orphan")
 
     def set_password(self, password: str):
-        self.password_hash = generate_password_hash(password, method="pbkdf2:sha256")
+        self.password_hash = generate_password_hash(password, method="pbkdf2:sha256:600000")
 
     def check_password(self, password: str) -> bool:
         return check_password_hash(self.password_hash, password)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, include_sensitive: bool = False):
+        data = {
             "id": self.id,
             "name": self.name,
             "email": self.email,
-            "phone": self.phone or "",
+            "phone": self.phone if include_sensitive else mask_sensitive(self.phone or "", 4),
             "document_type": self.document_type,
-            "document_number": self.document_number or "",
+            "document_number": (self.document_number or "") if include_sensitive else mask_sensitive(self.document_number or "", 3),
             "role": self.role,
             "is_active": self.is_active,
             "is_verified": self.is_verified,
-            "created_at": self.created_at.isoformat() if self.created_at else None
+            "two_factor_enabled": bool(self.two_factor_enabled or self.role in ("admin", "operador")),
+            "avatar_url": self.avatar_url or "",
+            "theme_preference": self.theme_preference or "light",
+            "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+        return data
+
+
+class UserSession(db.Model):
+    __tablename__ = "user_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    role = db.Column(db.String(20), nullable=False, default="cliente")
+    ip_address = db.Column(db.String(64), nullable=True)
+    user_agent_hash = db.Column(db.String(64), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_activity_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    is_revoked = db.Column(db.Boolean, default=False, nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "jti": self.jti,
+            "role": self.role,
+            "ip_address": self.ip_address,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "last_activity_at": self.last_activity_at.isoformat() if self.last_activity_at else None,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+            "is_revoked": self.is_revoked,
+        }
+
+
+class SecurityAuditLog(db.Model):
+    __tablename__ = "security_audit_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)
+    email = db.Column(db.String(120), nullable=True, index=True)
+    event_type = db.Column(db.String(60), nullable=False, index=True)
+    ip_address = db.Column(db.String(64), nullable=True)
+    user_agent = db.Column(db.String(255), nullable=True)
+    details = db.Column(db.String(300), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "event_type": self.event_type,
+            "ip_address": self.ip_address or "",
+            "details": self.details or "",
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 
@@ -85,7 +161,8 @@ class TourPackage(db.Model):
             except Exception:
                 inc = [self.includes]
 
-        converted_price = round(self.price * rate, 2)
+        from backend.services.currency_service import CurrencyService
+        converted_price = CurrencyService.ceil_amount(self.price * rate)
 
         return {
             "id": self.id,
@@ -117,17 +194,17 @@ class Booking(db.Model):
     package_id = db.Column(db.Integer, db.ForeignKey("tour_packages.id"), nullable=False)
     booking_date = db.Column(db.Date, nullable=False)
     travelers = db.Column(db.Integer, nullable=False, default=1)
-    
+
     # Financials (Base PEN + Currency selected by customer)
     unit_price = db.Column(db.Float, nullable=False)
     subtotal = db.Column(db.Float, nullable=False)
     tax_amount = db.Column(db.Float, default=0.0)
     total_amount = db.Column(db.Float, nullable=False)  # in PEN
-    
+
     currency = db.Column(db.String(10), default="PEN")   # PEN, USD, EUR
     currency_rate = db.Column(db.Float, default=1.0)
     total_currency = db.Column(db.Float, nullable=True)  # in chosen currency
-    
+
     # Passenger info
     titular_name = db.Column(db.String(120), nullable=False)
     titular_doc = db.Column(db.String(30), nullable=False)
@@ -135,7 +212,7 @@ class Booking(db.Model):
     titular_email = db.Column(db.String(120), nullable=False)
     hotel_pickup = db.Column(db.String(200), nullable=True)
     notes = db.Column(db.Text, nullable=True)
-    
+
     # Status: 'pendiente', 'confirmada', 'completada', 'cancelada'
     status = db.Column(db.String(30), default="pendiente", nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -145,10 +222,12 @@ class Booking(db.Model):
 
     @classmethod
     def generate_reference(cls):
-        rand_num = "".join(random.choices(string.digits, k=5))
-        return f"BGN-{rand_num}"
+        """Generate high-entropy unambiguous booking reference (prevents IDOR enumeration)."""
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        suffix = "".join(secrets.choice(alphabet) for _ in range(8))
+        return f"BGN-{suffix}"
 
-    def to_dict(self):
+    def to_dict(self, include_pii: bool = True):
         sym = "S/." if self.currency == "PEN" else ("$" if self.currency == "USD" else "€")
         final_amt = self.total_currency if self.total_currency else self.total_amount
         return {
@@ -168,12 +247,12 @@ class Booking(db.Model):
             "currency_rate": self.currency_rate,
             "total_amount": final_amt,
             "total_formatted": f"{sym} {final_amt:.2f}",
-            "titular_name": self.titular_name,
-            "titular_doc": self.titular_doc,
-            "titular_phone": self.titular_phone,
-            "titular_email": self.titular_email,
-            "hotel_pickup": self.hotel_pickup or "",
-            "notes": self.notes or "",
+            "titular_name": self.titular_name if include_pii else mask_sensitive(self.titular_name, 2),
+            "titular_doc": self.titular_doc if include_pii else mask_sensitive(self.titular_doc, 3),
+            "titular_phone": self.titular_phone if include_pii else mask_sensitive(self.titular_phone, 3),
+            "titular_email": self.titular_email if include_pii else mask_sensitive(self.titular_email, 8),
+            "hotel_pickup": (self.hotel_pickup or "") if include_pii else "",
+            "notes": (self.notes or "") if include_pii else "",
             "status": self.status,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "payments": [p.to_dict() for p in self.payments]
