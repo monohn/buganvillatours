@@ -2,6 +2,7 @@ import html
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import parseaddr
 from datetime import datetime
 import requests
 from flask import current_app
@@ -103,7 +104,9 @@ class EmailService:
         # 2. Brevo HTTP API
         if (provider in ("auto", "brevo")) and Config.BREVO_API_KEY and not is_testing:
             try:
-                sender_email = Config.COMPANY_EMAIL
+                parsed_name, parsed_email = parseaddr(Config.EMAIL_FROM or "")
+                sender_name = parsed_name or Config.COMPANY_NAME
+                sender_email = parsed_email or Config.COMPANY_EMAIL
                 resp = requests.post(
                     "https://api.brevo.com/v3/smtp/email",
                     headers={
@@ -111,7 +114,7 @@ class EmailService:
                         "Content-Type": "application/json",
                     },
                     json={
-                        "sender": {"name": Config.COMPANY_NAME, "email": sender_email},
+                        "sender": {"name": sender_name, "email": sender_email},
                         "to": [{"email": to_email, "name": safe_name}],
                         "subject": subject,
                         "htmlContent": html_body,
