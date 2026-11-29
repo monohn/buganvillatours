@@ -3,6 +3,7 @@ import secrets
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
+from backend.time_utils import now_lima
 
 db = SQLAlchemy()
 
@@ -46,8 +47,13 @@ class User(db.Model):
     last_login_ip = db.Column(db.String(64), nullable=True)
     last_login_at = db.Column(db.DateTime, nullable=True)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Password Reset Token (HMAC-SHA256 hashed, single-use, 15 min)
+    reset_token_hash = db.Column(db.String(128), nullable=True, index=True)
+    reset_token_expires_at = db.Column(db.DateTime, nullable=True)
+    last_reset_sent_at = db.Column(db.DateTime, nullable=True)
+
+    created_at = db.Column(db.DateTime, default=now_lima)
+    updated_at = db.Column(db.DateTime, default=now_lima, onupdate=now_lima)
 
     bookings = db.relationship("Booking", backref="user", lazy=True)
     sessions = db.relationship("UserSession", backref="user", lazy=True, cascade="all, delete-orphan")
@@ -87,8 +93,8 @@ class UserSession(db.Model):
     role = db.Column(db.String(20), nullable=False, default="cliente")
     ip_address = db.Column(db.String(64), nullable=True)
     user_agent_hash = db.Column(db.String(64), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    last_activity_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=now_lima)
+    last_activity_at = db.Column(db.DateTime, default=now_lima, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=False)
     is_revoked = db.Column(db.Boolean, default=False, nullable=False)
 
@@ -115,7 +121,7 @@ class SecurityAuditLog(db.Model):
     ip_address = db.Column(db.String(64), nullable=True)
     user_agent = db.Column(db.String(255), nullable=True)
     details = db.Column(db.String(300), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, default=now_lima, index=True)
 
     def to_dict(self):
         return {
@@ -143,7 +149,7 @@ class TourPackage(db.Model):
     itinerary = db.Column(db.Text, nullable=True)
     max_capacity = db.Column(db.Integer, default=20)
     is_active = db.Column(db.Boolean, default=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=now_lima)
 
     bookings = db.relationship("Booking", backref="package", lazy=True)
 
@@ -215,8 +221,8 @@ class Booking(db.Model):
 
     # Status: 'pendiente', 'confirmada', 'completada', 'cancelada'
     status = db.Column(db.String(30), default="pendiente", nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=now_lima)
+    updated_at = db.Column(db.DateTime, default=now_lima, onupdate=now_lima)
 
     payments = db.relationship("Payment", backref="booking", lazy=True, cascade="all, delete-orphan")
 
@@ -272,7 +278,7 @@ class Payment(db.Model):
     card_last4 = db.Column(db.String(4), nullable=True)
     status = db.Column(db.String(30), default="completado")  # 'completado', 'fallido', 'pendiente'
     gateway_response = db.Column(db.Text, nullable=True)     # JSON response
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=now_lima)
 
     def to_dict(self):
         sym = "S/." if self.currency == "PEN" else ("$" if self.currency == "USD" else "€")
@@ -301,7 +307,7 @@ class ContactMessage(db.Model):
     tour_interest = db.Column(db.String(150), nullable=True)
     message = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(30), default="nuevo")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=now_lima)
 
     def to_dict(self):
         return {
@@ -313,4 +319,48 @@ class ContactMessage(db.Model):
             "message": self.message,
             "status": self.status,
             "created_at": self.created_at.isoformat() if self.created_at else None
+        }
+
+
+class SiteConfig(db.Model):
+    __tablename__ = "site_config"
+
+    key = db.Column(db.String(80), primary_key=True)
+    value = db.Column(db.Text, nullable=False, default="")
+    updated_at = db.Column(db.DateTime, default=now_lima, onupdate=now_lima)
+
+    def to_dict(self):
+        return {
+            "key": self.key,
+            "value": self.value,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class Destination(db.Model):
+    __tablename__ = "destinations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(150), nullable=False)
+    tag = db.Column(db.String(100), nullable=False, default="Ica · Perú")
+    description = db.Column(db.Text, nullable=False)
+    image_url = db.Column(db.String(350), nullable=False)
+    filter_key = db.Column(db.String(50), nullable=False, default="all")
+    is_active = db.Column(db.Boolean, default=True)
+    display_order = db.Column(db.Integer, default=1)
+    created_at = db.Column(db.DateTime, default=now_lima)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "slug": self.slug,
+            "name": self.name,
+            "tag": self.tag,
+            "description": self.description,
+            "image_url": self.image_url,
+            "filter_key": self.filter_key,
+            "is_active": bool(self.is_active),
+            "display_order": self.display_order or 1,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }

@@ -15,6 +15,7 @@ from flask import request, jsonify, g
 
 from backend.config import Config
 from backend.models import db, UserSession, SecurityAuditLog
+from backend.time_utils import now_lima
 
 _rate_lock = threading.Lock()
 _ip_request_timestamps = defaultdict(list)
@@ -87,6 +88,31 @@ def verify_otp_hash(email: str, code: str, expected_hash: str) -> bool:
     return hmac.compare_digest(candidate, expected_hash)
 
 
+def hash_reset_token(raw_token: str) -> str:
+    """Hash password reset tokens with HMAC-SHA256 so raw tokens are never stored in DB."""
+    return hmac.new(
+        Config.SECRET_KEY.encode("utf-8"),
+        (raw_token or "").strip().encode("utf-8"),
+        hashlib.sha256
+    ).hexdigest()
+
+
+def create_credential_change_token(user_id: int, current_email: str, new_email: str = "", new_password_hash: str = "") -> str:
+    """Short-lived signed token holding validated pending email/password change pending OTP confirmation."""
+    now = datetime.utcnow()
+    payload = {
+        "sub": str(user_id),
+        "user_id": user_id,
+        "email": current_email,
+        "new_email": new_email or "",
+        "new_password_hash": new_password_hash or "",
+        "purpose": "cred_change",
+        "iat": now,
+        "exp": now + timedelta(minutes=Config.OTP_EXPIRATION_MINUTES),
+    }
+    return jwt.encode(payload, Config.JWT_SECRET_KEY, algorithm="HS256")
+
+
 def generate_booking_access_token(reference_code: str, titular_email: str) -> str:
     """Generate a cryptographic HMAC token proving ownership of a guest booking."""
     msg = f"{reference_code.strip().upper()}:{titular_email.strip().lower()}".encode("utf-8")
@@ -109,8 +135,10 @@ def create_access_token(user_id: int, email: str, name: str, role: str = "client
     Create a signed JWT backed by a persistent UserSession (supports role idle timeouts and revocation).
     Returns (jwt_token, user_session).
     """
-    now = datetime.utcnow()
-    exp = now + timedelta(hours=Config.JWT_EXPIRATION_HOURS)
+    utc_now = datetime.utcnow()
+    utc_exp = utc_now + timedelta(hours=Config.JWT_EXPIRATION_HOURS)
+    lima_now = now_lima()
+    lima_exp = lima_now + timedelta(hours=Config.JWT_EXPIRATION_HOURS)
     jti = str(uuid.uuid4())
 
     ip = None
@@ -127,9 +155,9 @@ def create_access_token(user_id: int, email: str, name: str, role: str = "client
         role=role,
         ip_address=ip,
         user_agent_hash=ua_hash,
-        created_at=now,
-        last_activity_at=now,
-        expires_at=exp,
+        created_at=lima_now,
+        last_activity_at=lima_now,
+        expires_at=lima_exp,
         is_revoked=False
     )
     db.session.add(session)
@@ -142,8 +170,8 @@ def create_access_token(user_id: int, email: str, name: str, role: str = "client
         "name": name,
         "role": role,
         "jti": jti,
-        "iat": now,
-        "exp": exp,
+        "iat": utc_now,
+        "exp": utc_exp,
     }
     token = jwt.encode(payload, Config.JWT_SECRET_KEY, algorithm="HS256")
     return token, session
@@ -202,7 +230,7 @@ def _validate_and_touch_session(payload: dict) -> tuple[bool, str, str]:
     Validate session state and enforce role-based inactivity timeout.
     Returns (is_valid, error_message, error_code).
     """
-    if not payload or payload.get("purpose") == "2fa_challenge":
+    if not payload or payload.get("purpose") in ("2fa_challenge", "cred_change"):
         return False, "Token inválido para acceso directo.", "INVALID_TOKEN"
 
     jti = payload.get("jti")
@@ -213,7 +241,7 @@ def _validate_and_touch_session(payload: dict) -> tuple[bool, str, str]:
     if not session or session.is_revoked:
         return False, "Tu sesión ha sido cerrada o revocada. Inicia sesión nuevamente.", "SESSION_REVOKED"
 
-    now = datetime.utcnow()
+    now = now_lima()
     if now > session.expires_at:
         session.is_revoked = True
         db.session.commit()

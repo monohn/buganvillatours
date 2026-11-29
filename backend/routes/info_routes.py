@@ -1,8 +1,17 @@
 from flask import Blueprint, jsonify
 from backend.config import Config
 from backend.services.currency_service import CurrencyService
+from backend.services.admin_service import AdminService
 
 info_bp = Blueprint("info", __name__, url_prefix="/api/info")
+
+
+@info_bp.route("/site-content", methods=["GET"])
+def get_public_site_content():
+    return jsonify({
+        "success": True,
+        "data": AdminService.get_site_content(),
+    }), 200
 
 @info_bp.route("", methods=["GET"])
 def get_company_info():

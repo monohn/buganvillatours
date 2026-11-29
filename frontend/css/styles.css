@@ -591,15 +591,66 @@
       display: flex;
       align-items: center;
       background-color: var(--primary-dark);
-      background-image: linear-gradient(135deg, rgba(33, 7, 56, 0.82) 0%, rgba(50, 15, 82, 0.72) 55%, rgba(75, 26, 115, 0.62) 100%),
-                        url('../images/hero-huacachina.jpg'),
-                        url('https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG/1920px-Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG');
-      background-position: center;
-      background-size: cover;
-      background-repeat: no-repeat;
       color: #FFFFFF;
       padding: 80px 0;
       overflow: hidden;
+    }
+
+    .hero-bg-carousel,
+    .hero-bg-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hero-bg-carousel {
+      z-index: 0;
+    }
+
+    .hero-bg-slide {
+      position: absolute;
+      inset: 0;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      opacity: 0;
+      transform: scale(1.06);
+      transition: opacity 1.15s ease-in-out, transform 10.5s ease-out;
+      will-change: opacity, transform;
+    }
+
+    .hero-bg-slide.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .hero-bg-huacachina {
+      background-image: url('../images/hero-huacachina.jpg'),
+                        url('https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG/1920px-Oasis_de_Huacachina%2C_Ica%2C_Per%C3%BA%2C_2015-07-29%2C_DD_23.JPG');
+    }
+
+    .hero-bg-paracas {
+      background-image: url('../images/islas-ballestas.jpg'),
+                        url('https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Islas_Ballestas_2.JPG/1280px-Islas_Ballestas_2.JPG');
+    }
+
+    .hero-bg-nasca {
+      background-image: url('../images/lineas-nasca.jpg'),
+                        url('https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Nazca_Lines_Hummingbird_%28cropped%29.jpg/1280px-Nazca_Lines_Hummingbird_%28cropped%29.jpg');
+    }
+
+    .hero-bg-ica {
+      background-image: url('../images/ruta-pisco.jpg'),
+                        url('https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Bodega_El_Catador_%287521862384%29.jpg/1280px-Bodega_El_Catador_%287521862384%29.jpg');
+    }
+
+    .hero-bg-overlay {
+      z-index: 1;
+      background: linear-gradient(135deg, rgba(33, 7, 56, 0.80) 0%, rgba(50, 15, 82, 0.68) 55%, rgba(75, 26, 115, 0.56) 100%);
+    }
+
+    body.theme-dark .hero-bg-overlay {
+      background: linear-gradient(135deg, rgba(0, 0, 0, 0.80) 0%, rgba(28, 7, 46, 0.68) 55%, rgba(65, 19, 102, 0.52) 100%);
     }
 
     .hero-content {
@@ -731,11 +782,19 @@
       right: 0;
       height: 3px;
       background: transparent;
+      transform: scaleX(0);
+      transform-origin: left center;
       transition: background 0.3s ease;
     }
 
     .hero-dest-btn.active .hero-dest-bar {
-      background: var(--accent-gold);
+      background: linear-gradient(90deg, var(--accent-gold), #FFF2CC);
+      animation: heroDestBarProgress 10s linear forwards;
+    }
+
+    @keyframes heroDestBarProgress {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
     }
 
     .hero-dest-num {
@@ -3253,117 +3312,495 @@
   border: 1px solid var(--border-light);
 }
 
-/* Dark Theme ("Vista Negra") */
+/* Inline Feedback Banners & Booking Action Buttons */
+.inline-feedback {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+  line-height: 1.45;
+}
+.inline-feedback.error {
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #B91C1C;
+}
+.inline-feedback.success {
+  background: rgba(13, 130, 117, 0.12);
+  border: 1px solid rgba(13, 130, 117, 0.35);
+  color: #0F766E;
+}
+.inline-feedback.info {
+  background: var(--primary-soft);
+  border: 1px solid var(--border-medium);
+  color: var(--primary);
+}
+
+.booking-actions-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.btn-booking-edit,
+.btn-booking-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.btn-booking-edit {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid rgba(75, 26, 115, 0.24);
+}
+.btn-booking-edit:hover {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.btn-booking-delete {
+  background: rgba(220, 38, 38, 0.08);
+  color: #DC2626;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+}
+.btn-booking-delete:hover {
+  background: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+  transform: translateY(-1px);
+}
+
+body.theme-dark .btn-booking-edit {
+  background: rgba(157, 78, 221, 0.22);
+  color: var(--accent-gold);
+  border-color: rgba(226, 194, 117, 0.36);
+}
+body.theme-dark .btn-booking-edit:hover {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--accent-gold);
+}
+
+body.theme-dark .btn-booking-delete {
+  background: rgba(220, 38, 38, 0.14);
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+body.theme-dark .btn-booking-delete:hover {
+  background: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+}
+
+.voucher-email-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-teal-soft);
+  border: 1px solid rgba(13, 130, 117, 0.28);
+  color: var(--accent-teal);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: #DC2626;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+.btn-danger-outline:hover {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: #DC2626;
+}
+
+.modal-card-wide {
+  max-width: 620px !important;
+  text-align: left !important;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+/* ==========================================================================
+   FULL PURE BLACK OLED THEME ("VISTA NEGRA") CON ESENCIA BUGANVILLA
+   ========================================================================== */
 body.theme-dark {
-  --bg-body: #0E0716;
-  --bg-surface: #170C24;
-  --bg-subtle: #1D102C;
-  --bg-elevated: #221336;
-  --text-main: #F6F3FA;
-  --text-muted: #C4B7D6;
-  --text-dim: #9785AF;
-  --border-light: rgba(255, 255, 255, 0.1);
-  --border-medium: rgba(255, 255, 255, 0.2);
-  --glass-bg: rgba(23, 12, 36, 0.9);
-  --primary-soft: rgba(168, 85, 247, 0.18);
+  --bg-body: #000000;
+  --bg-surface: #07050A;
+  --bg-subtle: #0C0811;
+  --bg-elevated: #120D1A;
+  --sand-50: #050408;
+  --sand-100: #0A0710;
+  --sand-200: #171022;
+  --cream: #000000;
+  --text-main: #F8F5FC;
+  --text-muted: #C2B6D4;
+  --text-dim: #8D7DA6;
+  --border-light: rgba(157, 78, 221, 0.22);
+  --border-medium: rgba(226, 194, 117, 0.26);
+  --glass-bg: rgba(8, 6, 12, 0.92);
+  --glass-shadow: 0 20px 50px -12px rgba(75, 26, 115, 0.35);
+  --primary-soft: rgba(157, 78, 221, 0.2);
+  --accent-gold-soft: rgba(226, 194, 117, 0.14);
+  --accent-teal-soft: rgba(13, 130, 117, 0.2);
+  background-color: #000000;
+  color: #F8F5FC;
 }
 
 body.theme-dark .site-header {
-  background: rgba(14, 7, 22, 0.94);
-  border-bottom-color: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.9);
+  border-bottom: 1px solid rgba(157, 78, 221, 0.28);
+  box-shadow: 0 6px 28px rgba(75, 26, 115, 0.22);
 }
 
 body.theme-dark .nav-link {
-  color: #E4DDF0;
+  color: #EFEAF7;
+}
+body.theme-dark .nav-link:hover,
+body.theme-dark .nav-link.active {
+  color: var(--accent-gold);
 }
 
 body.theme-dark .currency-pill-btn,
 body.theme-dark .user-pill-btn,
 body.theme-dark .nav-plan-btn {
-  background: #1D102C;
-  color: #F6F3FA;
-  border-color: rgba(255, 255, 255, 0.16);
+  background: #0C0811;
+  color: #F8F5FC;
+  border-color: rgba(157, 78, 221, 0.35);
+}
+body.theme-dark .user-pill-btn:hover,
+body.theme-dark .nav-plan-btn:hover {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 18px rgba(157, 78, 221, 0.28);
 }
 
 body.theme-dark .currency-dropdown,
 body.theme-dark .user-dropdown,
 body.theme-dark .mobile-drawer,
 body.theme-dark .plan-drawer {
-  background: #170C24;
-  color: #F6F3FA;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: #07050A;
+  color: #F8F5FC;
+  border: 1px solid rgba(157, 78, 221, 0.32);
+}
+body.theme-dark .user-dropdown a,
+body.theme-dark .user-dropdown button,
+body.theme-dark .currency-dropdown-opt {
+  color: #E7E0F3;
+}
+body.theme-dark .user-dropdown a:hover,
+body.theme-dark .user-dropdown button:hover,
+body.theme-dark .currency-dropdown-opt:hover {
+  background: rgba(157, 78, 221, 0.2);
+  color: var(--accent-gold);
 }
 
+body.theme-dark .manifesto-section,
+body.theme-dark .destinations-section,
+body.theme-dark .packages-section,
+body.theme-dark .institutional-section,
+body.theme-dark .gallery-section,
+body.theme-dark .faq-section,
+body.theme-dark .contact-section,
+body.theme-dark .dashboard-main-area,
+body.theme-dark .auth-page-wrap,
+body.theme-dark .wizard-page-wrap {
+  background: #000000;
+}
+
+body.theme-dark .dashboard-main-area {
+  background: radial-gradient(circle at top right, rgba(75, 26, 115, 0.18), transparent 45%), #000000;
+}
+
+body.theme-dark .planner-card,
 body.theme-dark .dashboard-sidebar,
 body.theme-dark .kpi-card,
 body.theme-dark .dash-table-card,
 body.theme-dark .auth-card,
 body.theme-dark .wizard-container,
+body.theme-dark .wizard-tour-hero,
 body.theme-dark .modal-card,
 body.theme-dark .pkg-card,
-body.theme-dark .planner-card,
 body.theme-dark .mision-card,
 body.theme-dark .vision-card,
 body.theme-dark .val-item,
 body.theme-dark .faq-item,
-body.theme-dark .contact-info-card {
-  background: #170C24;
-  color: #F6F3FA;
-  border-color: rgba(255, 255, 255, 0.1);
+body.theme-dark .contact-info-card,
+body.theme-dark .glass-panel,
+body.theme-dark .pay-method-tab,
+body.theme-dark .yape-box-container {
+  background: #09070D !important;
+  color: #F8F5FC;
+  border: 1px solid rgba(157, 78, 221, 0.26) !important;
+  box-shadow: 0 12px 34px -10px rgba(75, 26, 115, 0.32);
 }
 
-body.theme-dark .dashboard-main-area,
-body.theme-dark .auth-page-wrap,
-body.theme-dark .wizard-page-wrap,
-body.theme-dark .institutional-section,
-body.theme-dark .packages-section,
-body.theme-dark .faq-section,
-body.theme-dark .contact-section {
-  background: #0E0716;
+body.theme-dark .pkg-card:hover,
+body.theme-dark .kpi-card:hover,
+body.theme-dark .mision-card:hover,
+body.theme-dark .vision-card:hover {
+  border-color: rgba(226, 194, 117, 0.45) !important;
+  box-shadow: 0 16px 40px -10px rgba(157, 78, 221, 0.38);
 }
 
+body.theme-dark .book-field select,
+body.theme-dark .book-field input,
 body.theme-dark .form-input,
-body.theme-dark select.form-input {
-  background: #12081D;
-  color: #F6F3FA;
-  border-color: rgba(255, 255, 255, 0.18);
+body.theme-dark select.form-input,
+body.theme-dark textarea.form-input,
+body.theme-dark .pax-counter-wrap,
+body.theme-dark .pax-input,
+body.theme-dark .otp-digit {
+  background: #030205 !important;
+  color: #FFFFFF !important;
+  border-color: rgba(157, 78, 221, 0.35) !important;
+}
+
+body.theme-dark .pax-btn {
+  background: #140D1F;
+  color: var(--accent-gold);
+}
+
+body.theme-dark .form-input:focus,
+body.theme-dark .otp-digit:focus {
+  border-color: var(--accent-gold) !important;
+  box-shadow: 0 0 0 3px rgba(157, 78, 221, 0.28);
 }
 
 body.theme-dark .btn-outline-dark {
-  background: #1D102C;
-  color: #F6F3FA;
-  border-color: rgba(255, 255, 255, 0.22);
+  background: #0C0811;
+  color: #F8F5FC;
+  border-color: rgba(157, 78, 221, 0.4);
+}
+body.theme-dark .btn-outline-dark:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
 }
 
 body.theme-dark .btn-secondary {
-  background: rgba(226, 194, 117, 0.16);
+  background: rgba(157, 78, 221, 0.22);
   color: var(--accent-gold);
+  border-color: rgba(226, 194, 117, 0.28);
 }
 
+body.theme-dark .sidebar-menu-btn {
+  color: #C2B6D4;
+}
 body.theme-dark .sidebar-menu-btn:hover,
 body.theme-dark .sidebar-menu-btn.active {
-  background: rgba(226, 194, 117, 0.14);
+  background: linear-gradient(90deg, rgba(110, 43, 158, 0.35), rgba(75, 26, 115, 0.14));
+  color: var(--accent-gold);
+  border-left: 3px solid var(--accent-gold);
+}
+
+body.theme-dark .theme-option-btn {
+  background: #050308;
+  color: #C2B6D4;
+  border-color: rgba(157, 78, 221, 0.28);
+}
+body.theme-dark .theme-option-btn.active {
+  border-color: var(--accent-gold);
+  background: linear-gradient(135deg, rgba(75, 26, 115, 0.45), rgba(157, 78, 221, 0.22));
   color: var(--accent-gold);
 }
 
-body.theme-dark .theme-option-btn.active {
+body.theme-dark .twofa-toggle-box {
+  background: #050308;
+  border-color: rgba(157, 78, 221, 0.28);
+}
+
+body.theme-dark .filter-btn {
+  background: #09070D;
+  color: #D7CCE8;
+  border-color: rgba(157, 78, 221, 0.3);
+}
+body.theme-dark .filter-btn.active {
+  background: linear-gradient(135deg, var(--primary), #6E2B9E);
+  color: #FFFFFF;
   border-color: var(--accent-gold);
-  background: rgba(226, 194, 117, 0.16);
-  color: var(--accent-gold);
 }
 
 body.theme-dark .clean-table th {
-  color: #B4A5CC;
+  color: var(--accent-gold);
+  border-bottom-color: rgba(157, 78, 221, 0.28);
 }
-
 body.theme-dark .clean-table td {
-  color: #F6F3FA;
+  color: #F4EFFB;
+  border-bottom-color: rgba(157, 78, 221, 0.14);
 }
 
 body.theme-dark .section-title,
+body.theme-dark .manifesto-title,
 body.theme-dark .dash-header-bar h2,
 body.theme-dark .pkg-title,
-body.theme-dark .kpi-number {
+body.theme-dark .kpi-number,
+body.theme-dark .wizard-tour-name,
+body.theme-dark .inst-title,
+body.theme-dark .faq-question,
+body.theme-dark h1, body.theme-dark h2, body.theme-dark h3, body.theme-dark h4 {
   color: #FFFFFF;
 }
+
+body.theme-dark .pkg-price-soles,
+body.theme-dark .wizard-tour-rate,
+body.theme-dark .manifesto-title i {
+  color: var(--accent-gold);
+}
+
+body.theme-dark .inline-feedback.error {
+  background: rgba(239, 68, 68, 0.16);
+  color: #FCA5A5;
+}
+body.theme-dark .inline-feedback.success {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+}
+body.theme-dark .inline-feedback.info {
+  background: rgba(157, 78, 221, 0.22);
+  color: var(--accent-gold);
+}
+
+body.theme-dark .footer-main {
+  background: radial-gradient(circle at top center, rgba(75, 26, 115, 0.28), transparent 60%), #000000;
+  border-top: 1px solid rgba(157, 78, 221, 0.35);
+}
+
+/* ==========================================================================
+   PROMO BANNER & ADMIN CONTROL PANEL STYLES
+   ========================================================================== */
+.site-promo-bar {
+  background: linear-gradient(90deg, #320F52, #4B1A73, #6E2B9E);
+  color: #FFFFFF;
+  text-align: center;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(226, 194, 117, 0.35);
+}
+
+.admin-cms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+}
+
+.admin-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.admin-toggle-row input[type="checkbox"] {
+  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.admin-toggle-row small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.admin-status-select {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-msg-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+body.theme-dark .admin-toggle-row,
+body.theme-dark .admin-msg-card {
+  background: #050308;
+  border-color: rgba(157, 78, 221, 0.28);
+}
+
+body.theme-dark .admin-status-select {
+  background: #030205;
+  color: #F8F5FC;
+  border-color: rgba(157, 78, 221, 0.38);
+}
+
+.badge-danger {
+  background: rgba(220, 38, 38, 0.14);
+  color: #DC2626;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+}
+
+body.theme-dark .badge-danger {
+  background: rgba(220, 38, 38, 0.22);
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.adm-status-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  color: var(--text-main);
+}
+.adm-status-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  box-shadow: var(--glass-shadow);
+}
+.adm-status-chip strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+body.theme-dark .adm-status-chip {
+  background: #050308;
+  border-color: rgba(157, 78, 221, 0.28);
+}
+body.theme-dark .adm-status-chip:hover {
+  border-color: var(--accent-gold);
+}
+
 

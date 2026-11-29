@@ -16,6 +16,7 @@ from backend.routes.booking_routes import booking_bp
 from backend.routes.payment_routes import payment_bp
 from backend.routes.contact_routes import contact_bp
 from backend.routes.info_routes import info_bp
+from backend.routes.admin_routes import admin_bp
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,6 +38,9 @@ def _ensure_user_security_columns():
         "locked_until": "DATETIME",
         "last_login_ip": "VARCHAR(64)",
         "last_login_at": "DATETIME",
+        "reset_token_hash": "VARCHAR(128)",
+        "reset_token_expires_at": "DATETIME",
+        "last_reset_sent_at": "DATETIME",
     }
     for col, col_type in migrations.items():
         if col not in existing_cols:
@@ -78,6 +82,7 @@ def create_app():
     app.register_blueprint(payment_bp)
     app.register_blueprint(contact_bp)
     app.register_blueprint(info_bp)
+    app.register_blueprint(admin_bp)
 
     # Production Security HTTP Headers
     @app.after_request
@@ -108,7 +113,7 @@ def create_app():
         if Config.PRODUCTION or request.is_secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
-        if request.path.startswith(("/api/auth/", "/api/bookings/", "/api/payments/")):
+        if request.path.startswith(("/api/auth/", "/api/bookings/", "/api/payments/", "/api/admin/")):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
             response.headers["Pragma"] = "no-cache"
 
@@ -150,6 +155,8 @@ def create_app():
         db.create_all()
         _ensure_user_security_columns()
         TourService.seed_tours()
+        from backend.services.admin_service import AdminService
+        AdminService.seed_destinations()
 
         # Seed demo verified client user if not exists
         demo = User.query.filter_by(email="diego@ejemplo.com").first()
@@ -170,6 +177,24 @@ def create_app():
             db.session.commit()
         elif not demo.is_verified:
             demo.is_verified = True
+            db.session.commit()
+
+        # Seed bootstrap admin account (enforces 2FA + 15-min idle timeout)
+        admin_acc = User.query.filter_by(email=Config.ADMIN_EMAIL).first()
+        if not admin_acc:
+            admin_acc = User(
+                name=Config.ADMIN_NAME,
+                email=Config.ADMIN_EMAIL,
+                phone=Config.WHATSAPP_DISPLAY,
+                document_type="DNI",
+                document_number="00000001",
+                role="admin",
+                is_active=True,
+                is_verified=True,
+                two_factor_enabled=True,
+            )
+            admin_acc.set_password(Config.ADMIN_PASSWORD)
+            db.session.add(admin_acc)
             db.session.commit()
 
     return app

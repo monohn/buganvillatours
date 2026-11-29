@@ -99,6 +99,10 @@
           </button>
           
           <div class="user-dropdown" id="userDropdown">
+            <a href="#admin-dashboard" id="userMenuAdminLink" style="display: none;" onclick="navigate('admin-dashboard')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+              Panel de Administración
+            </a>
             <a href="#client-dashboard" id="userMenuClientLink" onclick="navigate('client-dashboard')">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
               Mi Panel Cliente
@@ -151,24 +155,36 @@
          VISTA 1: HOME PAGE (GABO 65% + DIEGO 35% FUSION)
          ======================================================================== -->
     <section id="view-home" class="app-view active">
-      
-      <!-- HERO: Huacachina Desert Lagoon & Dunes (Clean, Minimal & Luxury) -->
+      <div id="sitePromoBar" class="site-promo-bar" style="display: none;">
+        <div class="container">
+          <span id="sitePromoText">Salidas diarias garantizadas en Ica, Huacachina, Paracas y Nasca.</span>
+        </div>
+      </div>
+
+      <!-- HERO: 4-Destination Interactive Background Carousel -->
       <div class="hero-section">
+        <div class="hero-bg-carousel" aria-hidden="true">
+          <div class="hero-bg-slide hero-bg-huacachina active" data-dest="huacachina"></div>
+          <div class="hero-bg-slide hero-bg-paracas" data-dest="paracas"></div>
+          <div class="hero-bg-slide hero-bg-nasca" data-dest="nasca"></div>
+          <div class="hero-bg-slide hero-bg-ica" data-dest="ica"></div>
+        </div>
+        <div class="hero-bg-overlay" aria-hidden="true"></div>
         <div class="container hero-content">
-          <h1 class="hero-title reveal-up">
+          <h1 class="hero-title reveal-up" id="pubHeroTitle">
             Vive la magia entre el <i>desierto</i> y el <i>mar</i> de Ica
           </h1>
 
-          <p class="hero-subtitle reveal-up delay-1">
+          <p class="hero-subtitle reveal-up delay-1" id="pubHeroSubtitle">
             Expediciones exclusivas y salidas diarias a Huacachina, Paracas y Nasca. Descubre la calidez del sur con Buganvilla Tours.
           </p>
 
           <div class="hero-cta-group reveal-up delay-2">
             <a href="#home" onclick="scrollToSection('planifica')" class="btn btn-primary btn-glow" style="font-size: 1.05rem; padding: 14px 32px;">
-              Planificar mi Salida
+              <span id="pubHeroCtaPrimary">Planificar mi Salida</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.71 12l-8.86-7.85-1.42 1.42L16.86 11H5v2z"/></svg>
             </a>
-            <a href="#home" onclick="scrollToSection('experiencias')" class="btn btn-outline" style="font-size: 1.05rem; padding: 14px 28px;">
+            <a href="#home" onclick="scrollToSection('experiencias')" class="btn btn-outline" style="font-size: 1.05rem; padding: 14px 28px;" id="pubHeroCtaSecondary">
               Ver Experiencias UTV
             </a>
           </div>
@@ -516,7 +532,7 @@
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-5.5-2.5l7.51-3.49L17.5 6.5 9.99 9.99 6.5 17.5zm5.5-6.6c.61 0 1.1.49 1.1 1.1s-.49 1.1-1.1 1.1-1.1-.49-1.1-1.1.49-1.1 1.1-1.1z"/></svg>
               </div>
               <h3 class="inst-title">Nuestra Misión</h3>
-              <p class="inst-text">
+              <p class="inst-text" id="pubMisionText">
                 "Somos una empresa que brinda un servicio personalizado, innovador y especializado, que hacemos realidad los sueños de nuestros clientes, generando una experiencia única, siendo responsables con nuestro entorno natural. Ser líderes en atención y satisfacción de nuestros clientes, aportando valor a la Región y extendiendo nuestros servicios a nivel nacional e internacional."
               </p>
               <div style="margin-top: 18px; font-weight: 700; color: var(--primary); font-size: 0.88rem;">
@@ -530,7 +546,7 @@
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
               </div>
               <h3 class="inst-title">Nuestra Visión</h3>
-              <p class="inst-text">
+              <p class="inst-text" id="pubVisionText">
                 "Consolidarnos como el tour operador líder y referente indiscutible de turismo receptivo y de aventura en Ica, Paracas, Nasca y Chincha; reconocidos por la excelencia, seguridad y calidez humana de nuestras experiencias, promoviendo el turismo sostenible y el desarrollo económico y cultural de nuestra región."
               </p>
               <div style="margin-top: 18px; font-weight: 700; color: var(--primary); font-size: 0.88rem;">
@@ -575,7 +591,7 @@
             </p>
           </div>
 
-          <div class="dest-grid">
+          <div class="dest-grid" id="homeDestinationsGrid">
             
             <!-- 1. Huacachina -->
             <div class="dest-card reveal-up delay-1" onclick="selectDestinationAndFilter('huacachina')">
@@ -808,7 +824,7 @@
                 </div>
                 <div>
                   <h4 style="font-size: 0.95rem;">Oficina Principal</h4>
-                  <p style="font-size: 0.85rem;">Calle Camino Real D15, Residencial La Angostura, Ica, Perú</p>
+                  <p style="font-size: 0.85rem;" id="pubContactAddress">Calle Camino Real D15, Residencial La Angostura, Ica, Perú</p>
                 </div>
               </div>
 
@@ -817,8 +833,8 @@
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
                 </div>
                 <div>
-                  <h4 style="font-size: 0.95rem;">Teléfono & WhatsApp Oficial</h4>
-                  <p style="font-size: 0.85rem;">+51 956 789 012 · Central: (056) 234-567</p>
+                  <h4 style="font-size: 0.95rem;">Teléfono Oficial</h4>
+                  <p style="font-size: 0.85rem;" id="pubContactPhone">+51 956 789 012 · Central: (056) 234-567</p>
                 </div>
               </div>
 
@@ -828,7 +844,7 @@
                 </div>
                 <div>
                   <h4 style="font-size: 0.95rem;">Correo de Reservas</h4>
-                  <p style="font-size: 0.85rem;">reservas@buganvillatours.com.pe · contacto@buganvillatours.com.pe</p>
+                  <p style="font-size: 0.85rem;" id="pubContactEmail">reservas@buganvillatours.com.pe · contacto@buganvillatours.com.pe</p>
                 </div>
               </div>
 
@@ -851,7 +867,7 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label">Teléfono o WhatsApp</label>
+                <label class="form-label">Teléfono de Contacto</label>
                 <input type="tel" class="form-input" id="cPhone" placeholder="+51 900 000 000" required>
               </div>
 
@@ -957,6 +973,7 @@
 
           <!-- Form Login -->
           <form id="formLogin" onsubmit="handleLoginSubmit(event)">
+            <div id="loginStatusBanner" class="inline-feedback" style="display: none;"></div>
             <div class="form-group">
               <label class="form-label">Correo Electrónico</label>
               <input type="email" class="form-input" id="loginEmail" placeholder="tu@correo.com" required>
@@ -965,6 +982,11 @@
             <div class="form-group">
               <label class="form-label">Contraseña</label>
               <input type="password" class="form-input" id="loginPass" placeholder="••••••••" required>
+              <div style="text-align: right; margin-top: 8px;">
+                <button type="button" onclick="openForgotPasswordModal()" style="background: none; border: none; color: var(--primary); font-size: 0.83rem; font-weight: 700; cursor: pointer;">
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
             </div>
             <input type="text" id="loginHoneypot" name="website_url" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
 
@@ -975,6 +997,7 @@
 
           <!-- Form Register -->
           <form id="formRegister" style="display: none;" onsubmit="handleRegisterSubmit(event)">
+            <div id="registerStatusBanner" class="inline-feedback" style="display: none;"></div>
             <div class="form-group">
               <label class="form-label">Nombre Completo</label>
               <input type="text" class="form-input" id="regName" placeholder="Ej. Diego Mucha" required>
@@ -986,7 +1009,7 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">Teléfono / WhatsApp</label>
+              <label class="form-label">Teléfono de Contacto</label>
               <input type="tel" class="form-input" id="regPhone" placeholder="+51 956 789 012" required>
             </div>
 
@@ -1007,6 +1030,42 @@
             </a>
           </div>
 
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         VISTA 2B: RESTABLECER CONTRASEÑA (DESDE ENLACE EN CORREO)
+         ======================================================================== -->
+    <section id="view-reset-password" class="app-view">
+      <div class="auth-page-wrap">
+        <div class="auth-card">
+          <div style="text-align: center; margin-bottom: 24px;">
+            <h2 style="font-size: 1.5rem;">Nueva Contraseña Segura</h2>
+            <p style="font-size: 0.88rem;">Ingresa y confirma tu nueva contraseña para recuperar el acceso a tu cuenta.</p>
+          </div>
+
+          <form id="formResetPassword" onsubmit="handleResetPasswordSubmit(event)">
+            <div id="rpStatusBanner" class="inline-feedback" style="display: none;"></div>
+            <input type="hidden" id="rpTokenInput">
+            <div class="form-group">
+              <label class="form-label">Nueva Contraseña (mín. 8 caracteres, letras y números)</label>
+              <input type="password" class="form-input" id="rpNewPass" placeholder="••••••••" minlength="8" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirmar Nueva Contraseña</label>
+              <input type="password" class="form-input" id="rpConfirmPass" placeholder="••••••••" minlength="8" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" style="padding: 13px;">
+              Guardar Nueva Contraseña
+            </button>
+          </form>
+
+          <div style="margin-top: 20px; text-align: center;">
+            <a href="#login" onclick="navigate('login')" style="font-size: 0.85rem; color: var(--primary); font-weight: 600;">
+              ← Ir a Iniciar Sesión
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -1111,9 +1170,9 @@
                       <th>Paquete Turístico</th>
                       <th>Fecha</th>
                       <th>Viajeros</th>
-                      <th>Total en Soles</th>
+                      <th>Total</th>
                       <th>Estado</th>
-                      <th>Comprobante</th>
+                      <th style="text-align: right;">Opciones</th>
                     </tr>
                   </thead>
                   <tbody id="clientBookingsTable">
@@ -1129,7 +1188,7 @@
             <div class="dash-header-bar">
               <div>
                 <h2>Historial de Reservas</h2>
-                <p>Todos tus comprobantes emitidos en Soles (S/.).</p>
+                <p>Consulta, edita o administra tus reservas. Tus comprobantes llegan automáticamente a tu correo.</p>
               </div>
             </div>
             <div class="dash-table-card">
@@ -1143,7 +1202,7 @@
                       <th>Viajeros</th>
                       <th>Monto Total</th>
                       <th>Estado</th>
-                      <th>Acción</th>
+                      <th style="text-align: right;">Opciones</th>
                     </tr>
                   </thead>
                   <tbody id="clientFullBookingsTable">
@@ -1201,7 +1260,7 @@
                     <input type="text" class="form-input" id="pName" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Teléfono / WhatsApp</label>
+                    <label class="form-label">Teléfono de Contacto</label>
                     <input type="tel" class="form-input" id="pPhone" placeholder="+51 956 000 000" required>
                   </div>
                   <div style="display: grid; grid-template-columns: 120px 1fr; gap: 12px;">
@@ -1218,6 +1277,7 @@
                       <input type="text" class="form-input" id="pDocNumber" placeholder="Ej. 74829103">
                     </div>
                   </div>
+                  <div id="profileStatusBanner" class="inline-feedback" style="display: none;"></div>
                   <button type="submit" class="btn btn-primary btn-block">Guardar Cambios del Perfil</button>
                 </form>
               </div>
@@ -1230,26 +1290,34 @@
                   <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
                     <input type="checkbox" id="pTwoFactorToggle" onchange="handleToggle2FA(this.checked)" style="margin-top: 4px; width: 18px; height: 18px; accent-color: var(--primary);">
                     <div>
-                      <strong style="display: block; font-size: 0.92rem;">Verificación en 2 Pasos (2FA por Correo)</strong>
-                      <small style="color: var(--text-muted); font-size: 0.8rem;">Solicita un código temporal OTP cada vez que inicies sesión.</small>
+                      <strong style="display: block; font-size: 0.92rem;">Verificación en 2 Pasos por Correo</strong>
+                      <small style="color: var(--text-muted); font-size: 0.8rem;">Solicita un código temporal de seguridad cada vez que inicies sesión.</small>
                     </div>
                   </label>
                 </div>
 
                 <form onsubmit="handleUpdateCredentials(event)" style="margin-top: 20px;">
+                  <div id="credStatusBanner" class="inline-feedback" style="display: none;"></div>
                   <div class="form-group">
                     <label class="form-label">Correo Electrónico</label>
                     <input type="email" class="form-input" id="secEmail" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Contraseña Actual <small style="color: var(--text-dim);">(requerida para guardar)</small></label>
+                    <label class="form-label">Contraseña Actual <small style="color: var(--text-dim);">(requerida para validar)</small></label>
                     <input type="password" class="form-input" id="secCurrentPass" placeholder="Tu contraseña actual" required>
                   </div>
                   <div class="form-group">
                     <label class="form-label">Nueva Contraseña <small style="color: var(--text-dim);">(opcional si solo cambias correo)</small></label>
                     <input type="password" class="form-input" id="secNewPass" placeholder="Mín. 8 caracteres, letras y números" minlength="8">
                   </div>
-                  <button type="submit" class="btn btn-outline-dark btn-block">Actualizar Correo o Contraseña</button>
+                  <div class="form-group">
+                    <label class="form-label">Confirmar Nueva Contraseña</label>
+                    <input type="password" class="form-input" id="secConfirmPass" placeholder="Repite tu nueva contraseña" minlength="8">
+                  </div>
+                  <button type="submit" class="btn btn-outline-dark btn-block">Solicitar Código y Actualizar</button>
+                  <small style="display: block; margin-top: 8px; color: var(--text-dim); font-size: 0.78rem;">
+                    Por seguridad, enviaremos un código de 6 dígitos a tu correo antes de aplicar el cambio.
+                  </small>
                 </form>
               </div>
             </div>
@@ -1268,10 +1336,10 @@
         <!-- Sidebar Admin -->
         <aside class="dashboard-sidebar">
           <div class="dash-user-badge">
-            <div class="dash-avatar-circle" style="background: var(--primary-deep);">A</div>
+            <div class="dash-avatar-circle" id="aSideAvatar" style="background: var(--primary-deep);">A</div>
             <div>
-              <div style="font-weight: 700; font-size: 0.95rem;">Administración</div>
-              <div style="font-size: 0.78rem; color: var(--primary); font-weight: 700;">Buganvilla Master</div>
+              <div style="font-weight: 700; font-size: 0.95rem;" id="aSideName">Administración</div>
+              <div style="font-size: 0.78rem; color: var(--accent-gold); font-weight: 700;">Administrador Principal</div>
             </div>
           </div>
 
@@ -1279,32 +1347,47 @@
             <li>
               <button class="sidebar-menu-btn active" id="aBtn-kpis" onclick="switchAdminView('kpis')">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
-                Métricas & KPIs
+                Resumen Operativo
               </button>
             </li>
             <li>
               <button class="sidebar-menu-btn" id="aBtn-reservas" onclick="switchAdminView('reservas')">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
-                Gestión de Reservas
+                Reservas
               </button>
             </li>
             <li>
               <button class="sidebar-menu-btn" id="aBtn-paquetes" onclick="switchAdminView('paquetes')">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l-5.5 9h11zM12 22l5.5-9h-11z"/></svg>
-                CRUD Paquetes en S/.
+                Paquetes y Precios
+              </button>
+            </li>
+            <li>
+              <button class="sidebar-menu-btn" id="aBtn-destinos" onclick="switchAdminView('destinos')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                Destinos
               </button>
             </li>
             <li>
               <button class="sidebar-menu-btn" id="aBtn-usuarios" onclick="switchAdminView('usuarios')">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 3s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                Directorio Usuarios
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                Usuarios y Consultas
+              </button>
+            </li>
+            <li>
+              <button class="sidebar-menu-btn" id="aBtn-perfil" onclick="switchAdminView('perfil')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                Mi Perfil
               </button>
             </li>
           </ul>
 
-          <div style="margin-top: auto; padding-top: 20px;">
+          <div style="margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; gap: 8px;">
+            <button onclick="navigate('home')" class="btn btn-secondary btn-block btn-sm">
+              Ver Página Pública
+            </button>
             <button onclick="logout()" class="btn btn-outline-dark btn-block btn-sm">
-              Cerrar Sesión Admin
+              Cerrar Sesión
             </button>
           </div>
         </aside>
@@ -1312,111 +1395,130 @@
         <!-- Main Workspace Admin -->
         <main class="dashboard-main-area">
           
-          <!-- Admin View 1: KPIs -->
+          <!-- Admin View 1: Resumen Operativo Interactivo -->
           <div id="aTab-kpis" class="dash-subview">
             <div class="dash-header-bar">
               <div>
                 <h2>Panel de Control Operativo</h2>
-                <p>Consolidado financiero en Soles Peruanos (S/.) y flujo turístico 2026.</p>
+                <p>Resumen interactivo en tiempo real de reservas, ingresos y catálogo.</p>
               </div>
-              <span class="badge badge-teal">Sistema Buganvilla Operativo</span>
+              <span class="badge badge-teal">Cierre por inactividad: 15 min</span>
             </div>
 
             <div class="dash-kpis-grid">
-              <div class="kpi-card">
+              <div class="kpi-card" style="cursor: pointer;" onclick="switchAdminView('reservas')">
                 <div class="kpi-icon-wrap">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
                 </div>
                 <div>
-                  <div class="kpi-number">S/. 58,450</div>
-                  <div class="kpi-label">Ingresos del Mes</div>
+                  <div class="kpi-number" id="admKpiRevenue">S/. 0.00</div>
+                  <div class="kpi-label">Ingresos Confirmados</div>
                 </div>
               </div>
 
-              <div class="kpi-card">
+              <div class="kpi-card" style="cursor: pointer;" onclick="switchAdminView('reservas')">
                 <div class="kpi-icon-wrap" style="background: var(--accent-gold-soft); color: var(--accent-gold);">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
                 </div>
                 <div>
-                  <div class="kpi-number" id="admKpiBookings">24</div>
+                  <div class="kpi-number" id="admKpiBookings">0</div>
                   <div class="kpi-label">Reservas Activas</div>
                 </div>
               </div>
 
-              <div class="kpi-card">
+              <div class="kpi-card" style="cursor: pointer;" onclick="switchAdminView('usuarios')">
                 <div class="kpi-icon-wrap" style="background: #F6E6F9; color: var(--yape-purple);">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
                 </div>
                 <div>
-                  <div class="kpi-number">74%</div>
-                  <div class="kpi-label">Pagos vía Yape</div>
+                  <div class="kpi-number" id="admKpiUsers">0</div>
+                  <div class="kpi-label">Usuarios Registrados</div>
                 </div>
               </div>
 
-              <div class="kpi-card">
+              <div class="kpi-card" style="cursor: pointer;" onclick="switchAdminView('paquetes')">
                 <div class="kpi-icon-wrap" style="background: var(--accent-teal-soft); color: var(--accent-teal);">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l-5.5 9h11zM12 22l5.5-9h-11z"/></svg>
                 </div>
                 <div>
-                  <div class="kpi-number">98.4%</div>
-                  <div class="kpi-label">Satisfacción Pax</div>
+                  <div class="kpi-number" id="admKpiTours">0</div>
+                  <div class="kpi-label">Paquetes y Destinos</div>
                 </div>
               </div>
             </div>
 
-            <!-- Gráfico Minimalista en CSS (Ingresos Mensuales en Soles) -->
-            <div class="dash-table-card">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h3 style="font-size: 1.15rem;">Ingresos Mensuales en Soles (Año 2026)</h3>
-                <span class="badge badge-primary">+22% Temporada Alta Ica</span>
+            <!-- Gráfico Mensual + Métodos de Pago -->
+            <div class="admin-cms-grid" style="margin-bottom: 20px;">
+              <div class="dash-table-card">
+                <h3 style="font-size: 1.08rem; margin-bottom: 16px;">Ingresos Mensuales Confirmados (S/.)</h3>
+                <div id="admMonthlyChart" style="display: flex; align-items: flex-end; gap: 16px; height: 170px; padding-top: 20px;">
+                  <div style="width: 100%; text-align: center; color: var(--text-dim); align-self: center;">Cargando estadísticas...</div>
+                </div>
               </div>
-              
-              <div style="display: flex; align-items: flex-end; gap: 16px; height: 160px; padding-top: 20px;">
-                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                  <div style="width: 100%; background: var(--primary-soft); height: 45%; border-radius: 6px;" title="Ene: S/. 32,000"></div>
-                  <span style="font-size: 0.75rem; color: var(--text-dim);">Ene</span>
+
+              <div class="dash-table-card">
+                <h3 style="font-size: 1.08rem; margin-bottom: 16px;">Distribución por Método de Pago</h3>
+                <div id="admPaymentBreakdown" style="display: flex; flex-direction: column; gap: 12px;">
+                  <div style="color: var(--text-dim); font-size: 0.88rem;">Cargando métodos...</div>
                 </div>
-                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                  <div style="width: 100%; background: var(--primary-soft); height: 60%; border-radius: 6px;" title="Feb: S/. 41,000"></div>
-                  <span style="font-size: 0.75rem; color: var(--text-dim);">Feb</span>
-                </div>
-                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                  <div style="width: 100%; background: var(--primary-soft); height: 55%; border-radius: 6px;" title="Mar: S/. 38,500"></div>
-                  <span style="font-size: 0.75rem; color: var(--text-dim);">Mar</span>
-                </div>
-                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                  <div style="width: 100%; background: var(--primary-soft); height: 75%; border-radius: 6px;" title="Abr: S/. 52,000"></div>
-                  <span style="font-size: 0.75rem; color: var(--text-dim);">Abr</span>
-                </div>
-                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                  <div style="width: 100%; background: var(--primary); height: 90%; border-radius: 6px;" title="Mayo (Actual): S/. 58,450"></div>
-                  <span style="font-size: 0.75rem; font-weight: 700; color: var(--primary);">May</span>
-                </div>
+              </div>
+            </div>
+
+            <!-- Actividad Reciente -->
+            <div class="dash-table-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <h3 style="font-size: 1.08rem;">Últimas Reservas Recibidas</h3>
+                <button type="button" class="btn btn-outline-dark btn-sm" onclick="switchAdminView('reservas')">Ver todas →</button>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="clean-table">
+                  <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Viajero</th>
+                      <th>Paquete</th>
+                      <th>Fecha Tour</th>
+                      <th>Total</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admRecentBookingsBody">
+                    <!-- JS -->
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
 
-          <!-- Admin View 2: Reservas -->
+          <!-- Admin View 2: Reservas (Estado 100% Automático) -->
           <div id="aTab-reservas" class="dash-subview" style="display: none;">
             <div class="dash-header-bar">
               <div>
-                <h2>Gestión Completa de Reservas</h2>
-                <p>Monitoreo de pagos con Yape, BCP y tarjetas.</p>
+                <h2>Historial Global de Reservas</h2>
+                <p>El estado se actualiza automáticamente según el pago, fecha del tour o cancelación del cliente.</p>
               </div>
             </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;" id="adminBookingFilters">
+              <button type="button" class="filter-btn active" data-bfilter="all" onclick="filterAdminBookings('all')">Todas</button>
+              <button type="button" class="filter-btn" data-bfilter="confirmada" onclick="filterAdminBookings('confirmada')">Confirmadas</button>
+              <button type="button" class="filter-btn" data-bfilter="pendiente" onclick="filterAdminBookings('pendiente')">Pendientes</button>
+              <button type="button" class="filter-btn" data-bfilter="completada" onclick="filterAdminBookings('completada')">Completadas</button>
+              <button type="button" class="filter-btn" data-bfilter="cancelada" onclick="filterAdminBookings('cancelada')">Canceladas</button>
+            </div>
+
             <div class="dash-table-card">
               <div style="overflow-x: auto;">
                 <table class="clean-table">
                   <thead>
                     <tr>
-                      <th>ID</th>
+                      <th>Código</th>
                       <th>Cliente</th>
                       <th>Paquete</th>
-                      <th>Fecha</th>
-                      <th>Monto S/.</th>
-                      <th>Método</th>
-                      <th>Estado</th>
-                      <th>Acción</th>
+                      <th>Fecha Tour</th>
+                      <th>Viajeros</th>
+                      <th>Total</th>
+                      <th>Estado Automático</th>
                     </tr>
                   </thead>
                   <tbody id="adminBookingsTable">
@@ -1427,15 +1529,16 @@
             </div>
           </div>
 
-          <!-- Admin View 3: CRUD Paquetes -->
+          <!-- Admin View 3: Paquetes y Precios -->
           <div id="aTab-paquetes" class="dash-subview" style="display: none;">
             <div class="dash-header-bar">
               <div>
-                <h2>Catálogo y Tarifas en Soles (S/.)</h2>
-                <p>Administra los paquetes ofrecidos a los viajeros.</p>
+                <h2>Paquetes y Tarifas Visibles al Cliente</h2>
+                <p>Crea, edita, oculta o ajusta precios de los tours que se muestran en la página principal.</p>
               </div>
-              <button class="btn btn-primary" onclick="openAddPackageModal()">+ Nuevo Paquete</button>
+              <button type="button" class="btn btn-primary" onclick="openAdminPackageModal()">+ Nuevo Paquete</button>
             </div>
+            <div id="adminPackagesStatus" class="inline-feedback" style="display: none;"></div>
             <div class="dash-table-card">
               <div style="overflow-x: auto;">
                 <table class="clean-table">
@@ -1445,8 +1548,9 @@
                       <th>Paquete</th>
                       <th>Categoría</th>
                       <th>Duración</th>
-                      <th>Precio Soles</th>
-                      <th>Acciones</th>
+                      <th>Precio (S/.)</th>
+                      <th>Visibilidad</th>
+                      <th style="text-align: right;">Opciones</th>
                     </tr>
                   </thead>
                   <tbody id="adminPackagesTable">
@@ -1457,30 +1561,204 @@
             </div>
           </div>
 
-          <!-- Admin View 4: Usuarios -->
-          <div id="aTab-usuarios" class="dash-subview" style="display: none;">
+          <!-- Admin View 4: Destinos -->
+          <div id="aTab-destinos" class="dash-subview" style="display: none;">
             <div class="dash-header-bar">
               <div>
-                <h2>Directorio de Usuarios</h2>
-                <p>Clientes y personal con acceso al sistema.</p>
+                <h2>Destinos Turísticos Publicados</h2>
+                <p>Agrega nuevos destinos emblemáticos, edita su información o controla cuáles se muestran al cliente.</p>
               </div>
+              <button type="button" class="btn btn-primary" onclick="openAdminDestinationModal()">+ Nuevo Destino</button>
             </div>
+            <div id="adminDestinationsStatus" class="inline-feedback" style="display: none;"></div>
             <div class="dash-table-card">
               <div style="overflow-x: auto;">
                 <table class="clean-table">
                   <thead>
                     <tr>
+                      <th>Destino</th>
+                      <th>Etiqueta</th>
+                      <th>Filtro</th>
+                      <th>Visibilidad</th>
+                      <th style="text-align: right;">Opciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminDestinationsTable">
+                    <!-- JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin View 5: Usuarios y Consultas -->
+          <div id="aTab-usuarios" class="dash-subview" style="display: none;">
+            <div class="dash-header-bar">
+              <div>
+                <h2>Directorio de Usuarios y Permisos</h2>
+                <p>Administra roles de acceso, cuentas activas y consultas recibidas desde el formulario web.</p>
+              </div>
+            </div>
+            <div id="adminUsersStatus" class="inline-feedback" style="display: none;"></div>
+            <div class="dash-table-card" style="margin-bottom: 24px;">
+              <h3 style="margin-bottom: 14px; font-size: 1.1rem;">Cuentas Registradas</h3>
+              <div style="overflow-x: auto;">
+                <table class="clean-table">
+                  <thead>
+                    <tr>
                       <th>Usuario</th>
-                      <th>Email</th>
+                      <th>Correo</th>
                       <th>Teléfono</th>
                       <th>Rol</th>
-                      <th>Registro</th>
+                      <th>Estado</th>
+                      <th>Registro (Perú)</th>
                     </tr>
                   </thead>
                   <tbody id="adminUsersTable">
                     <!-- JS -->
                   </tbody>
                 </table>
+              </div>
+            </div>
+
+            <div class="dash-table-card">
+              <h3 style="margin-bottom: 14px; font-size: 1.1rem;">Mensajes del Formulario de Contacto</h3>
+              <div id="adminMessagesList" style="display: flex; flex-direction: column; gap: 12px;">
+                <!-- JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin View 6: Mi Perfil de Administrador -->
+          <div id="aTab-perfil" class="dash-subview" style="display: none;">
+            <div class="dash-header-bar">
+              <div>
+                <h2>Mi Perfil de Administrador</h2>
+                <p>Configura tu foto, apariencia, datos personales y administra cuentas con acceso de administrador.</p>
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 24px;">
+              <!-- Tarjeta 1: Identidad y Apariencia Admin -->
+              <div class="dash-table-card">
+                <h3 style="margin-bottom: 18px; font-size: 1.15rem;">Perfil y Apariencia</h3>
+
+                <div class="avatar-upload-row">
+                  <div class="avatar-preview-lg" id="aAvatarPreview">A</div>
+                  <div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                      <label for="aAvatarFile" class="btn btn-secondary btn-sm" style="cursor: pointer;">Subir Foto</label>
+                      <button type="button" class="btn btn-outline-dark btn-sm" onclick="removeAvatarPhoto()">Quitar</button>
+                      <input type="file" id="aAvatarFile" accept="image/*" style="display: none;" onchange="handleAvatarFileChange(event)">
+                    </div>
+                    <small style="color: var(--text-dim); font-size: 0.78rem;">JPG o PNG · Se sincroniza en toda tu sesión.</small>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Modo de Vista</label>
+                  <div class="theme-selector-group">
+                    <button type="button" class="theme-option-btn active" id="btnAdminThemeLight" data-theme="light" onclick="selectThemePreference('light')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg>
+                      Vista Blanca (Clara)
+                    </button>
+                    <button type="button" class="theme-option-btn" id="btnAdminThemeDark" data-theme="dark" onclick="selectThemePreference('dark')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
+                      Vista Negra (Oscura)
+                    </button>
+                  </div>
+                </div>
+
+                <form onsubmit="handleSaveAdminProfile(event)">
+                  <div class="form-group">
+                    <label class="form-label">Nombre Completo</label>
+                    <input type="text" class="form-input" id="apProfName" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Teléfono de Contacto</label>
+                    <input type="tel" class="form-input" id="apProfPhone" required>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 120px 1fr; gap: 12px;">
+                    <div class="form-group">
+                      <label class="form-label">Documento</label>
+                      <select class="form-input" id="apProfDocType">
+                        <option value="DNI">DNI</option>
+                        <option value="Pasaporte">Pasaporte</option>
+                        <option value="CE">CE</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Número</label>
+                      <input type="text" class="form-input" id="apProfDocNumber">
+                    </div>
+                  </div>
+                  <div id="adminProfileStatus" class="inline-feedback" style="display: none;"></div>
+                  <button type="submit" class="btn btn-primary btn-block">Guardar Cambios</button>
+                </form>
+              </div>
+
+              <!-- Tarjeta 2: Privilegios, Credenciales y Nuevos Administradores -->
+              <div class="dash-table-card">
+                <h3 style="margin-bottom: 18px; font-size: 1.15rem;">Privilegios y Seguridad Administrativa</h3>
+
+                <form onsubmit="handleUpdateAdminCredentials(event)">
+                  <div id="adminCredStatus" class="inline-feedback" style="display: none;"></div>
+                  <div class="form-group">
+                    <label class="form-label">Correo de Administrador</label>
+                    <input type="email" class="form-input" id="aSecEmail" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Contraseña Actual</label>
+                    <input type="password" class="form-input" id="aSecCurrentPass" placeholder="Tu contraseña actual" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Nueva Contraseña <small style="color: var(--text-dim);">(opcional)</small></label>
+                    <input type="password" class="form-input" id="aSecNewPass" placeholder="Mín. 8 caracteres, letras y números" minlength="8">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Confirmar Nueva Contraseña</label>
+                    <input type="password" class="form-input" id="aSecConfirmPass" placeholder="Repite tu nueva contraseña" minlength="8">
+                  </div>
+                  <button type="submit" class="btn btn-outline-dark btn-block">Actualizar Credenciales</button>
+                </form>
+
+                <hr style="border: 0; border-top: 1px solid var(--border-light); margin: 22px 0;">
+
+                <button type="button" class="btn btn-primary btn-block" id="btnToggleNewAdmin" onclick="toggleNewAdminBox()" style="display: flex; justify-content: space-between; align-items: center;">
+                  <span>+ Agregar Nuevo Perfil Administrador</span>
+                  <svg id="newAdminChevron" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="transition: transform 0.25s ease;"><path d="M7 10l5 5 5-5z"/></svg>
+                </button>
+
+                <div id="newAdminCollapseBox" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border-light);">
+                  <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px;">Crea una nueva cuenta con acceso al Panel de Administración.</p>
+                  <form id="formCreateAdmin" onsubmit="handleCreateNewAdmin(event)">
+                    <div id="newAdminStatusBanner" class="inline-feedback" style="display: none;"></div>
+                    <div class="form-group">
+                      <label class="form-label">Nombre Completo</label>
+                      <input type="text" class="form-input" id="newAdmName" placeholder="Ej. Andrea Salazar" required>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Correo Electrónico</label>
+                      <input type="email" class="form-input" id="newAdmEmail" placeholder="nuevo.admin@buganvillatours.com.pe" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                      <div class="form-group">
+                        <label class="form-label">Teléfono <small style="color: var(--text-dim);">(opcional)</small></label>
+                        <input type="tel" class="form-input" id="newAdmPhone" placeholder="+51 956 000 000">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">Contraseña</label>
+                        <input type="password" class="form-input" id="newAdmPass" placeholder="Mín. 8 caracteres" minlength="8" required>
+                      </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" id="btnCreateNewAdmin">Crear Administrador</button>
+                  </form>
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border-light); margin: 18px 0;">
+                <button type="button" class="btn-booking-delete" style="width: 100%; justify-content: center; padding: 10px 16px;" onclick="logoutAllDevices()">
+                  Cerrar sesión en todos los dispositivos
+                </button>
               </div>
             </div>
           </div>
@@ -1610,7 +1888,7 @@
                   <input type="text" class="form-input" id="wTitularDoc" placeholder="Ej. 74829103" required>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" style="font-weight: 700;">Celular / WhatsApp Oficial</label>
+                  <label class="form-label" style="font-weight: 700;">Teléfono Celular de Contacto</label>
                   <input type="tel" class="form-input" id="wTitularPhone" placeholder="+51 987 654 321" required>
                 </div>
               </div>
@@ -1720,7 +1998,7 @@
               <div>
                 <div class="badge badge-yape" style="margin-bottom: 8px;">PASARELA OFICIAL YAPE</div>
                 <p style="font-size: 0.9rem; color: var(--yape-purple); font-weight: 700; margin-bottom: 6px;">
-                  Número de Yape Empresarial: 956 623 396
+                  Número de Yape Empresarial: <span id="pubYapeNumber">956 623 396</span>
                 </p>
                 <p style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 20px;">
                   Monto a Yapear: <span id="wYapeAmountDisplay" style="color: var(--primary); font-size: 1.3rem;">S/. 0.00</span>
@@ -1818,6 +2096,10 @@
               </div>
               <h2 style="font-size: 1.8rem; color: var(--primary-dark);">¡Pago y Reserva Confirmados!</h2>
               <p style="color: var(--text-muted);">Tu salida oficial ha sido programada exitosamente con Buganvilla Tours.</p>
+              <div id="vEmailNotice" class="voucher-email-pill" style="display: none;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+                <span>Comprobante enviado automáticamente a <strong id="vEmailTarget"></strong></span>
+              </div>
             </div>
 
             <!-- Voucher Box -->
@@ -1830,6 +2112,7 @@
                 <div style="text-align: right;">
                   <span style="font-size: 0.78rem; color: var(--text-dim); font-weight: 700; text-transform: uppercase;">Código de Reserva</span>
                   <div style="font-size: 1.1rem; font-weight: 800; color: var(--primary); margin-top: 4px;" id="vCode">BGN-00000</div>
+                  <div style="font-size: 0.76rem; color: var(--text-dim); margin-top: 4px;">Emisión: <span id="vIssueDate">--</span></div>
                 </div>
               </div>
 
@@ -1897,6 +2180,7 @@
         <input type="text" inputmode="numeric" maxlength="1" class="otp-digit" oninput="handleOtpInput(this, 4)" onkeydown="handleOtpKey(event, 4)">
         <input type="text" inputmode="numeric" maxlength="1" class="otp-digit" oninput="handleOtpInput(this, 5)" onkeydown="handleOtpKey(event, 5)">
       </div>
+      <div id="otpStatusBanner" class="inline-feedback" style="display: none; text-align: left;"></div>
 
       <button type="button" class="btn btn-primary btn-block" id="btnConfirmOtp" onclick="submitOtpCode()">
         Verificar y Continuar
@@ -1907,6 +2191,248 @@
           ¿No recibiste el código? Reenviar
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Olvidé mi Contraseña (Envío de enlace seguro por correo) -->
+  <div class="modal-overlay" id="forgotPasswordModal">
+    <div class="modal-card">
+      <button type="button" onclick="closeForgotPasswordModal()" aria-label="Cerrar" style="position: absolute; top: 14px; right: 16px; background: none; border: none; font-size: 1.4rem; color: var(--text-dim); cursor: pointer;">&times;</button>
+      <h3 style="color: var(--primary); margin-bottom: 8px;">Recuperar Contraseña</h3>
+      <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 18px; line-height: 1.5;">
+        Ingresa tu correo registrado y te enviaremos un enlace seguro (válido por 15 minutos) para restablecer tu clave.
+      </p>
+      <form id="formForgotPassword" onsubmit="handleForgotPasswordSubmit(event)" style="text-align: left;">
+        <div id="fpStatusBanner" class="inline-feedback" style="display: none;"></div>
+        <div class="form-group">
+          <label class="form-label">Correo Electrónico Registrado</label>
+          <input type="email" class="form-input" id="fpEmail" placeholder="tu@correo.com" required>
+        </div>
+        <input type="text" id="fpHoneypot" name="website_url" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
+        <button type="submit" class="btn btn-primary btn-block" id="btnSendResetLink">
+          Enviar Enlace al Correo
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Editar Reserva -->
+  <div class="modal-overlay" id="editBookingModal">
+    <div class="modal-card modal-card-wide">
+      <button type="button" onclick="closeEditBookingModal()" aria-label="Cerrar" style="position: absolute; top: 16px; right: 18px; background: none; border: none; font-size: 1.5rem; color: var(--text-dim); cursor: pointer;">&times;</button>
+      <h3 style="color: var(--primary); margin-bottom: 4px;">Editar Reserva <span id="ebRefBadge" style="color: var(--accent-gold);"></span></h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 18px;">Modifica el paquete, fecha, viajeros, divisa o datos de recojo. Los cambios se actualizarán al instante en tu reserva.</p>
+
+      <form id="formEditBooking" onsubmit="handleEditBookingSubmit(event)">
+        <div id="ebStatusBanner" class="inline-feedback" style="display: none;"></div>
+        <input type="hidden" id="ebReferenceCode">
+
+        <div class="form-group">
+          <label class="form-label">Paquete Turístico</label>
+          <select class="form-input" id="ebPackage" onchange="updateEditBookingTotalPreview()" required></select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+          <div class="form-group">
+            <label class="form-label">Fecha del Tour</label>
+            <input type="date" class="form-input" id="ebDate" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Viajeros</label>
+            <input type="number" class="form-input" id="ebTravelers" min="1" max="25" onchange="updateEditBookingTotalPreview()" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Divisa</label>
+            <select class="form-input" id="ebCurrency" onchange="updateEditBookingTotalPreview()">
+              <option value="PEN">Soles (S/.)</option>
+              <option value="USD">Dólares ($)</option>
+              <option value="EUR">Euros (€)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+          <div class="form-group">
+            <label class="form-label">Titular de Reserva</label>
+            <input type="text" class="form-input" id="ebTitularName" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">DNI o Pasaporte</label>
+            <input type="text" class="form-input" id="ebTitularDoc" required>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+          <div class="form-group">
+            <label class="form-label">Teléfono de Contacto</label>
+            <input type="tel" class="form-input" id="ebTitularPhone" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Correo de Confirmación</label>
+            <input type="email" class="form-input" id="ebTitularEmail" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Hotel / Punto de Recojo</label>
+          <input type="text" class="form-input" id="ebHotelPickup" placeholder="Ej. Hotel Las Dunas, Ica">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Notas Adicionales</label>
+          <textarea class="form-input" id="ebNotes" rows="2"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border-light); margin-bottom: 18px;">
+          <span style="font-size: 0.88rem; color: var(--text-muted);">Nuevo Total Estimado:</span>
+          <strong id="ebTotalPreview" style="font-size: 1.25rem; color: var(--primary);">S/. 0.00</strong>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeEditBookingModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveEditBooking">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar Eliminación de Reserva -->
+  <div class="modal-overlay" id="deleteBookingModal">
+    <div class="modal-card">
+      <h3 style="color: #DC2626; margin-bottom: 8px;">Eliminar Reserva</h3>
+      <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px;">
+        ¿Seguro que deseas eliminar permanentemente la reserva <strong id="dbCodeLabel"></strong> (<span id="dbPkgLabel"></span>)? Esta acción no se puede deshacer.
+      </p>
+      <div style="display: flex; gap: 10px; justify-content: center;">
+        <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeDeleteBookingModal()">Cancelar</button>
+        <button type="button" class="btn btn-sm" id="btnConfirmDeleteBooking" style="background: #DC2626; color: #FFFFFF; border-color: #DC2626;" onclick="confirmDeleteBooking()">Sí, Eliminar Reserva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Crear / Editar Paquete Turístico (Administrador) -->
+  <div class="modal-overlay" id="adminPackageModal">
+    <div class="modal-card modal-card-wide">
+      <button type="button" onclick="closeAdminPackageModal()" aria-label="Cerrar" style="position: absolute; top: 16px; right: 18px; background: none; border: none; font-size: 1.5rem; color: var(--text-dim); cursor: pointer;">&times;</button>
+      <h3 id="apModalTitle" style="color: var(--primary); margin-bottom: 4px;">Nuevo Paquete Turístico</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 18px;">Los cambios se publican inmediatamente en el catálogo visible para los clientes.</p>
+
+      <form id="formAdminPackage" onsubmit="handleAdminPackageSubmit(event)">
+        <div id="apStatusBanner" class="inline-feedback" style="display: none;"></div>
+        <input type="hidden" id="apId">
+
+        <div class="form-group">
+          <label class="form-label">Nombre del Paquete</label>
+          <input type="text" class="form-input" id="apName" placeholder="Ej. Aventura en Huacachina Premium" required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+          <div class="form-group">
+            <label class="form-label">Categoría</label>
+            <select class="form-input" id="apCategory">
+              <option value="aventura">Aventura</option>
+              <option value="naturaleza">Naturaleza</option>
+              <option value="cultura">Cultura</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Duración</label>
+            <input type="text" class="form-input" id="apDuration" placeholder="Ej. Full Day (8 hrs)" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Precio Base (S/.)</label>
+            <input type="number" step="0.5" min="1" class="form-input" id="apPrice" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cupo Máximo</label>
+            <input type="number" min="1" max="100" class="form-input" id="apCapacity" value="20" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Imagen del Paquete (URL o ruta local)</label>
+          <input type="text" class="form-input" id="apImageUrl" placeholder="images/hero-huacachina.jpg">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Descripción</label>
+          <textarea class="form-input" id="apDescription" rows="3" required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Puntos Destacados (uno por línea)</label>
+          <textarea class="form-input" id="apHighlights" rows="3" placeholder="Transporte turístico privado&#10;Guía oficial certificado&#10;Entradas incluidas"></textarea>
+        </div>
+
+        <label class="admin-toggle-row" style="margin-bottom: 18px;">
+          <input type="checkbox" id="apIsActive" checked>
+          <span><strong>Visible en la página pública</strong></span>
+        </label>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeAdminPackageModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveAdminPackage">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Crear / Editar Destino (Administrador) -->
+  <div class="modal-overlay" id="adminDestinationModal">
+    <div class="modal-card modal-card-wide">
+      <button type="button" onclick="closeAdminDestinationModal()" aria-label="Cerrar" style="position: absolute; top: 16px; right: 18px; background: none; border: none; font-size: 1.5rem; color: var(--text-dim); cursor: pointer;">&times;</button>
+      <h3 id="adModalTitle" style="color: var(--primary); margin-bottom: 4px;">Nuevo Destino Turístico</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 18px;">Se publicará en la sección de destinos emblemáticos de la página principal.</p>
+
+      <form id="formAdminDestination" onsubmit="handleAdminDestinationSubmit(event)">
+        <div id="adStatusBanner" class="inline-feedback" style="display: none;"></div>
+        <input type="hidden" id="adId">
+
+        <div class="form-group">
+          <label class="form-label">Nombre del Destino</label>
+          <input type="text" class="form-input" id="adName" placeholder="Ej. Reserva Nacional San Fernando" required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-group">
+            <label class="form-label">Etiqueta / Ubicación</label>
+            <input type="text" class="form-input" id="adTag" placeholder="Ej. Marcona · Costa" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Categoría al hacer clic</label>
+            <select class="form-input" id="adFilterKey">
+              <option value="all">Todos los paquetes</option>
+              <option value="huacachina">Huacachina</option>
+              <option value="paracas">Paracas</option>
+              <option value="nasca">Nasca</option>
+              <option value="ica">Ica</option>
+              <option value="aventura">Aventura</option>
+              <option value="naturaleza">Naturaleza</option>
+              <option value="cultura">Cultura</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Imagen del Destino (URL o ruta local)</label>
+          <input type="text" class="form-input" id="adImageUrl" placeholder="images/paracas-playa-roja.jpg">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Descripción breve</label>
+          <textarea class="form-input" id="adDescription" rows="3" required></textarea>
+        </div>
+
+        <label class="admin-toggle-row" style="margin-bottom: 18px;">
+          <input type="checkbox" id="adIsActive" checked>
+          <span><strong>Visible en la página pública</strong></span>
+        </label>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeAdminDestinationModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveAdminDestination">Guardar Cambios</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1944,10 +2470,10 @@
         <span>Total Estimado:</span>
         <span class="plan-total-amount" id="planTotalAmount">0.00 S/.</span>
       </div>
-      <a id="planWhatsAppBtn" href="#" target="_blank" class="btn btn-primary btn-block" style="display: flex; justify-content: center; align-items: center; gap: 8px;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2z"/></svg>
-        Cotizar por WhatsApp
-      </a>
+      <button id="planReserveBtn" type="button" class="btn btn-primary btn-block" onclick="bookFirstWishlistItem()" style="display: flex; justify-content: center; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+        Reservar Experiencia
+      </button>
       <button class="btn btn-outline btn-block btn-sm" onclick="clearWishlist()">
         Vaciar mi selección
       </button>
@@ -1955,9 +2481,11 @@
   </aside>
 
   <!-- Botón Flotante Oficial WhatsApp -->
-  <a href="https://wa.me/51956623396?text=Hola%20Buganvilla%20Tours,%20deseo%20informaci%C3%B3n%20sobre%20los%20paquetes%20en%20Ica" 
-     target="_blank" 
-     class="whatsapp-float-btn" 
+  <a id="whatsappFloatBtn"
+     href="https://wa.me/51956623396?text=Hola%20Buganvilla%20Tours,%20deseo%20informaci%C3%B3n%20sobre%20los%20paquetes%20en%20Ica"
+     target="_blank"
+     rel="noopener noreferrer"
+     class="whatsapp-float-btn"
      title="Chatea con un asesor oficial de Buganvilla Tours">
     <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
       <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 18.15c-1.5 0-2.97-.4-4.26-1.16l-.31-.18-3.15.83.84-3.07-.2-.32a8.188 8.188 0 0 1-1.25-4.34c0-4.54 3.7-8.24 8.24-8.24 2.2 0 4.27.86 5.82 2.42a8.188 8.188 0 0 1 2.41 5.83c.02 4.54-3.68 8.23-8.22 8.23zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43s-.56-1.34-.76-1.84c-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.84-.86 2.05 0 1.21.88 2.38 1 2.55.12.17 1.73 2.64 4.19 3.7.59.25 1.04.4 1.4.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/>

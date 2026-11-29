@@ -3,6 +3,7 @@ from datetime import datetime, date
 from backend.models import db, Booking, TourPackage, User
 from backend.services.currency_service import CurrencyService
 from backend.config import Config
+from backend.time_utils import today_lima
 from backend.security import (
     generate_booking_access_token,
     log_security_event,
@@ -35,7 +36,7 @@ class BookingService:
         except ValueError:
             raise ValueError("Formato de fecha inválido. Debe ser AAAA-MM-DD.")
 
-        if b_date < date.today():
+        if b_date < today_lima():
             raise ValueError("La fecha de reserva no puede ser anterior a hoy.")
 
         if not travelers or int(travelers) < 1:
@@ -57,7 +58,7 @@ class BookingService:
         if not clean_doc:
             raise ValueError("El documento de identidad (DNI o Pasaporte) es obligatorio.")
         if not clean_phone:
-            raise ValueError("El número de teléfono o WhatsApp es obligatorio.")
+            raise ValueError("El número de teléfono de contacto es obligatorio.")
         if not validate_email(clean_email):
             raise ValueError("El correo electrónico para el envío del voucher no es válido.")
 
@@ -131,7 +132,24 @@ class BookingService:
         return booking.to_dict(include_pii=include_pii)
 
     @staticmethod
+    def sync_automatic_statuses() -> int:
+        """Automatically mark past confirmed tours as 'completada' using Lima, Peru date."""
+        lima_today = today_lima()
+        past_confirmed = (
+            Booking.query
+            .filter(Booking.status == "confirmada", Booking.booking_date < lima_today)
+            .all()
+        )
+        if not past_confirmed:
+            return 0
+        for bk in past_confirmed:
+            bk.status = "completada"
+        db.session.commit()
+        return len(past_confirmed)
+
+    @staticmethod
     def get_user_bookings(user_id: int, user_email: str = None) -> list:
+        BookingService.sync_automatic_statuses()
         if not user_id and not user_email:
             return []
         if user_id and user_email:
@@ -174,3 +192,133 @@ class BookingService:
 
         encoded_msg = urllib.parse.quote(msg)
         return f"https://wa.me/{Config.WHATSAPP_NUMBER}?text={encoded_msg}"
+
+    @staticmethod
+    def _verify_owner_or_staff(booking: Booking, actor_user_id: int, actor_email: str, actor_role: str):
+        role = (actor_role or "").lower()
+        if role in ("admin", "operador"):
+            return True
+        if booking.user_id and actor_user_id and booking.user_id == actor_user_id:
+            return True
+        if booking.titular_email and actor_email and booking.titular_email.lower() == actor_email.strip().lower():
+            return True
+        raise PermissionError("No tienes permiso para modificar o eliminar esta reserva.")
+
+    @staticmethod
+    def update_booking(reference_code: str, data: dict, actor_user_id: int, actor_email: str, actor_role: str = "cliente") -> dict:
+        booking = Booking.query.filter_by(reference_code=(reference_code or "").strip()).first()
+        if not booking:
+            raise LookupError("Reserva no encontrada.")
+
+        BookingService._verify_owner_or_staff(booking, actor_user_id, actor_email, actor_role)
+
+        if booking.status == "cancelada":
+            raise ValueError("No se puede editar una reserva cancelada.")
+
+        # 1. Optional tour package change
+        package = booking.package
+        if "package_id" in data and data["package_id"]:
+            new_pkg = TourPackage.query.filter_by(id=int(data["package_id"]), is_active=True).first()
+            if not new_pkg:
+                raise ValueError("El paquete turístico seleccionado no existe.")
+            package = new_pkg
+            booking.package_id = new_pkg.id
+
+        # 2. Date validation
+        if "booking_date" in data and data["booking_date"]:
+            try:
+                b_date = datetime.strptime(str(data["booking_date"]).strip(), "%Y-%m-%d").date()
+            except ValueError:
+                raise ValueError("Formato de fecha inválido. Usa AAAA-MM-DD.")
+            if b_date < today_lima():
+                raise ValueError("La fecha del tour no puede ser anterior a hoy.")
+            booking.booking_date = b_date
+
+        # 3. Travelers & capacity
+        if "travelers" in data and data["travelers"] is not None:
+            pax = int(data["travelers"])
+            max_cap = package.max_capacity if package else 20
+            if pax < 1 or pax > max_cap:
+                raise ValueError(f"La cantidad de viajeros debe estar entre 1 y {max_cap}.")
+            booking.travelers = pax
+
+        # 4. Currency & totals recalculation (ceiling rounding)
+        currency = (data.get("currency") or booking.currency or "PEN").upper().strip()
+        if currency not in CurrencyService.EXCHANGE_RATES:
+            currency = "PEN"
+
+        unit_price_pen = float(package.price) if package else float(booking.unit_price)
+        subtotal_pen = round(unit_price_pen * booking.travelers, 2)
+        conv = CurrencyService.convert_from_pen(subtotal_pen, currency)
+
+        booking.unit_price = unit_price_pen
+        booking.subtotal = subtotal_pen
+        booking.total_amount = subtotal_pen
+        booking.currency = conv["currency"]
+        booking.currency_rate = conv["rate"]
+        booking.total_currency = conv["amount"]
+
+        # 5. Traveler & pickup sub-options
+        if "titular_name" in data and sanitize_text(data["titular_name"], 120):
+            booking.titular_name = sanitize_text(data["titular_name"], 120)
+        if "titular_doc" in data and sanitize_text(data["titular_doc"], 30):
+            booking.titular_doc = sanitize_text(data["titular_doc"], 30)
+        if "titular_phone" in data and sanitize_text(data["titular_phone"], 30):
+            booking.titular_phone = sanitize_text(data["titular_phone"], 30)
+        if "titular_email" in data and data["titular_email"]:
+            clean_em = str(data["titular_email"]).strip().lower()
+            if not validate_email(clean_em):
+                raise ValueError("Correo del titular inválido.")
+            booking.titular_email = clean_em
+        if "hotel_pickup" in data:
+            booking.hotel_pickup = sanitize_text(data["hotel_pickup"], 200) or None
+        if "notes" in data:
+            booking.notes = sanitize_text(data["notes"], 500) or None
+
+        db.session.commit()
+        log_security_event(
+            "BOOKING_UPDATED",
+            user_id=actor_user_id,
+            email=actor_email,
+            details=f"Reserva {booking.reference_code} actualizada ({booking.travelers} pax, {booking.booking_date}, {booking.currency})"
+        )
+        return booking.to_dict(include_pii=True)
+
+    @staticmethod
+    def delete_booking(reference_code: str, actor_user_id: int, actor_email: str, actor_role: str = "cliente") -> dict:
+        booking = Booking.query.filter_by(reference_code=(reference_code or "").strip()).first()
+        if not booking:
+            raise LookupError("Reserva no encontrada.")
+
+        BookingService._verify_owner_or_staff(booking, actor_user_id, actor_email, actor_role)
+        ref = booking.reference_code
+        db.session.delete(booking)
+        db.session.commit()
+
+        log_security_event(
+            "BOOKING_DELETED",
+            user_id=actor_user_id,
+            email=actor_email,
+            details=f"Reserva {ref} eliminada permanentemente de la BD"
+        )
+        return {"deleted": True, "reference_code": ref}
+
+    @staticmethod
+    def cancel_booking(reference_code: str, actor_user_id: int, actor_email: str, actor_role: str = "cliente") -> dict:
+        booking = Booking.query.filter_by(reference_code=(reference_code or "").strip()).first()
+        if not booking:
+            raise LookupError("Reserva no encontrada.")
+
+        BookingService._verify_owner_or_staff(booking, actor_user_id, actor_email, actor_role)
+        if booking.status == "completada":
+            raise ValueError("No se puede cancelar una experiencia que ya fue completada.")
+        booking.status = "cancelada"
+        db.session.commit()
+
+        log_security_event(
+            "BOOKING_CANCELLED",
+            user_id=actor_user_id,
+            email=actor_email,
+            details=f"Reserva {booking.reference_code} cancelada automáticamente"
+        )
+        return booking.to_dict(include_pii=True)

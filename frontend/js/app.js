@@ -19,6 +19,66 @@ const COMPANY = {
 };
 
 /* ==========================================================================
+   ZONA HORARIA OFICIAL: LIMA, PERÚ (America/Lima · UTC-5)
+   ========================================================================== */
+function getLimaTodayISO() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch (_) {
+    const d = new Date(Date.now() - 5 * 60 * 60 * 1000);
+    return d.toISOString().split('T')[0];
+  }
+}
+
+function getLimaTomorrowISO() {
+  const [y, m, d] = getLimaTodayISO().split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return next.toISOString().split('T')[0];
+}
+
+function formatLimaDateTimeNow() {
+  try {
+    return new Intl.DateTimeFormat('es-PE', {
+      timeZone: 'America/Lima',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(new Date());
+  } catch (_) {
+    return getLimaTodayISO();
+  }
+}
+
+function formatLimaDate(isoStr) {
+  if (!isoStr) return '--';
+  const str = String(isoStr).trim();
+  const datePart = str.split('T')[0].split(' ')[0];
+  const m = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return datePart;
+}
+
+function formatLimaDateTime(isoStr) {
+  if (!isoStr) return '--';
+  const str = String(isoStr).trim();
+  const [dPart, tPart] = str.replace(' ', 'T').split('T');
+  const dFmt = formatLimaDate(dPart);
+  if (tPart) {
+    const hhmm = tPart.slice(0, 5);
+    return `${dFmt} ${hhmm}`;
+  }
+  return dFmt;
+}
+
+/* ==========================================================================
    MULTI-CURRENCY ENGINE (SOLES S/., DÓLARES $, EUROS €)
    ========================================================================== */
 const CURRENCIES = {
@@ -210,7 +270,7 @@ async function parseResponseJson(res) {
   if (!text) {
     return {
       success: false,
-      error: `El servidor respondió sin datos (HTTP ${res.status}). Verifica que el backend Flask esté encendido.`
+      error: 'No recibimos respuesta en este momento. Inténtalo nuevamente en unos segundos.'
     };
   }
   try {
@@ -218,7 +278,7 @@ async function parseResponseJson(res) {
   } catch (_) {
     return {
       success: false,
-      error: `Respuesta inválida del servidor (HTTP ${res.status}). Asegúrate de abrir la web desde el servidor Flask o Render.`
+      error: 'Ocurrió un inconveniente al procesar tu solicitud. Inténtalo nuevamente.'
     };
   }
 }
@@ -243,7 +303,7 @@ async function apiFetch(endpoint, options = {}) {
       credentials: isFileOrigin ? 'omit' : 'same-origin'
     });
   } catch (networkErr) {
-    throw new Error(`No se pudo conectar con el servidor backend (${API_BASE}). Si estás usando Live Server, asegúrate de iniciar el backend con ./run_server.sh o abre http://127.0.0.1:5050`);
+    throw new Error('No se pudo conectar en este momento. Verifica tu conexión a internet e inténtalo nuevamente.');
   }
 
   if (res.status === 401 && !options.skipAuthRedirect) {
@@ -259,7 +319,7 @@ async function apiFetch(endpoint, options = {}) {
   return res;
 }
 
-const IDLE_ROLE_FALLBACK_MIN = { admin: 10, operador: 10, cliente: 15 };
+const IDLE_ROLE_FALLBACK_MIN = { admin: 15, operador: 15, cliente: 15 };
 let idleTimeoutTimer = null;
 let idleWarningInterval = null;
 let idleSecondsRemaining = 0;
@@ -385,14 +445,32 @@ function setCurrentUser(u, token = null, idleTimeoutMinutes = null) {
 /* ==========================================================================
    ROUTING SYSTEM (SPA)
    ========================================================================== */
-function navigate(viewName) {
+function showInlineBanner(id, message, type = 'error') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!message) {
+    el.style.display = 'none';
+    el.textContent = '';
+    el.className = 'inline-feedback';
+    return;
+  }
+  el.className = `inline-feedback ${type}`;
+  el.textContent = message;
+  el.style.display = 'block';
+}
+
+function navigate(rawRoute) {
+  const [viewName, queryStr] = String(rawRoute || 'home').split('?');
   const views = document.querySelectorAll('.app-view');
   views.forEach(v => v.classList.remove('active'));
 
   const targetView = document.getElementById(`view-${viewName}`);
   if (targetView) {
     targetView.classList.add('active');
-    window.location.hash = `#${viewName}`;
+    const targetHash = queryStr ? `#${viewName}?${queryStr}` : `#${viewName}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -406,7 +484,28 @@ function navigate(viewName) {
   if (viewName === 'home') {
     renderHomePackages('all');
   } else if (viewName === 'client-dashboard') {
+    const user = getCurrentUser();
+    if (user && user.role === 'admin') {
+      navigate('admin-dashboard');
+      return;
+    }
     initClientDashboard();
+  } else if (viewName === 'admin-dashboard') {
+    const user = getCurrentUser();
+    if (!user || user.role !== 'admin') {
+      navigate('home');
+      return;
+    }
+    initAdminDashboard();
+  } else if (viewName === 'reset-password') {
+    const params = new URLSearchParams(queryStr || '');
+    const tok = params.get('token') || '';
+    const rpTok = document.getElementById('rpTokenInput');
+    if (rpTok) rpTok.value = tok;
+    showInlineBanner('rpStatusBanner', tok ? '' : 'Enlace inválido o incompleto. Solicita uno nuevo.');
+  } else if (viewName === 'login') {
+    showInlineBanner('loginStatusBanner', '');
+    showInlineBanner('registerStatusBanner', '');
   }
 }
 
@@ -427,17 +526,23 @@ function scrollToSection(sectionId) {
    AUTH & USER MANAGEMENT
    ========================================================================== */
 let pendingRegisterEmail = null;
-let pendingOtpMode = 'verify'; // 'verify' (1st login/register) or '2fa' (login 2FA)
+let pendingOtpMode = 'verify'; // 'verify', '2fa', or 'cred_change'
 let pending2faChallengeToken = null;
+let pendingCredChangeChallengeToken = null;
 
 function updateNavAuthUI() {
   const user = getCurrentUser();
   const guestBox = document.getElementById('navGuestBox');
   const userBox = document.getElementById('navUserBox');
+  const adminLink = document.getElementById('userMenuAdminLink');
+  const clientLink = document.getElementById('userMenuClientLink');
 
   if (user) {
+    const isAdmin = user.role === 'admin';
     if (guestBox) guestBox.style.display = 'none';
     if (userBox) userBox.style.display = 'block';
+    if (adminLink) adminLink.style.display = isAdmin ? 'flex' : 'none';
+    if (clientLink) clientLink.style.display = isAdmin ? 'none' : 'flex';
 
     const nameEl = document.getElementById('navUserName');
     if (nameEl) nameEl.innerText = user.name ? user.name.split(' ')[0] : 'Viajero';
@@ -446,6 +551,8 @@ function updateNavAuthUI() {
   } else {
     if (guestBox) guestBox.style.display = 'block';
     if (userBox) userBox.style.display = 'none';
+    if (adminLink) adminLink.style.display = 'none';
+    if (clientLink) clientLink.style.display = 'none';
   }
 }
 
@@ -462,6 +569,11 @@ function applyUserTheme(theme) {
   const btnDark = document.getElementById('btnThemeDark');
   if (btnLight) btnLight.classList.toggle('active', mode === 'light');
   if (btnDark) btnDark.classList.toggle('active', mode === 'dark');
+
+  const aLight = document.getElementById('btnAdminThemeLight');
+  const aDark = document.getElementById('btnAdminThemeDark');
+  if (aLight) aLight.classList.toggle('active', mode === 'light');
+  if (aDark) aDark.classList.toggle('active', mode === 'dark');
 }
 
 function selectThemePreference(theme) {
@@ -470,7 +582,7 @@ function selectThemePreference(theme) {
 
 function renderUserAvatar(avatarUrl, name) {
   const initial = (name || 'U').trim().charAt(0).toUpperCase();
-  const targets = ['navAvatarLetter', 'cSideAvatar', 'pAvatarPreview'];
+  const targets = ['navAvatarLetter', 'cSideAvatar', 'pAvatarPreview', 'aSideAvatar', 'aAvatarPreview'];
   targets.forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -543,6 +655,7 @@ function switchAuthTab(type) {
 
 async function handleLoginSubmit(e) {
   e.preventDefault();
+  showInlineBanner('loginStatusBanner', '');
   const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPass')?.value || '';
   const honeypot = document.getElementById('loginHoneypot')?.value || '';
@@ -565,7 +678,6 @@ async function handleLoginSubmit(e) {
       if (data.requires_verification) {
         pendingRegisterEmail = email;
         openOtpModal(email, 'verify');
-        alert(data.error || 'Debes verificar tu correo electrónico antes de ingresar.');
         return;
       }
       throw new Error(data.error || 'Credenciales inválidas');
@@ -575,15 +687,15 @@ async function handleLoginSubmit(e) {
     if (data.requires_2fa || payload.requires_2fa) {
       pendingRegisterEmail = email;
       pending2faChallengeToken = payload.challenge_token;
-      openOtpModal(email, '2fa');
+      openOtpModal(email, '2fa', payload.simulated_code || null);
       return;
     }
 
     setCurrentUser(payload.user, payload.token, payload.idle_timeout_minutes);
-    alert(`¡Bienvenido de nuevo, ${payload.user.name}!`);
-    navigate('client-dashboard');
+    e.target.reset();
+    navigate(payload.user?.role === 'admin' ? 'admin-dashboard' : 'home');
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('loginStatusBanner', err.message, 'error');
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
@@ -594,6 +706,7 @@ async function handleLoginSubmit(e) {
 
 async function handleRegisterSubmit(e) {
   e.preventDefault();
+  showInlineBanner('registerStatusBanner', '');
   const name = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
   const phone = document.getElementById('regPhone').value.trim();
@@ -619,9 +732,10 @@ async function handleRegisterSubmit(e) {
     }
 
     pendingRegisterEmail = email;
+    e.target.reset();
     openOtpModal(email, 'verify');
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('registerStatusBanner', err.message, 'error');
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
@@ -630,29 +744,41 @@ async function handleRegisterSubmit(e) {
   }
 }
 
-function openOtpModal(email, mode = 'verify') {
+function openOtpModal(email, mode = 'verify', simulatedCode = null) {
   pendingRegisterEmail = email;
   pendingOtpMode = mode;
+  showInlineBanner('otpStatusBanner', '');
   const modal = document.getElementById('otpModal');
-  const targetEl = document.getElementById('otpEmailTarget');
   const titleEl = document.getElementById('otpModalTitle');
   const descEl = document.getElementById('otpModalDesc');
   const btnEl = document.getElementById('btnConfirmOtp');
 
-  if (targetEl) targetEl.innerText = email;
   if (titleEl) {
-    titleEl.innerText = mode === '2fa' ? 'Verificación en 2 Pasos (2FA)' : 'Verifica tu Correo Electrónico';
+    if (mode === '2fa') titleEl.innerText = 'Verificación en 2 Pasos';
+    else if (mode === 'cred_change') titleEl.innerText = 'Confirmar Cambio de Seguridad';
+    else titleEl.innerText = 'Verifica tu Correo Electrónico';
   }
   if (descEl) {
-    descEl.innerHTML = mode === '2fa'
-      ? `Por tu seguridad, ingresa el código 2FA de 6 dígitos enviado a:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`
-      : `Ingresa el código de 6 dígitos que enviamos a:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`;
+    if (mode === '2fa' && simulatedCode) {
+      descEl.innerHTML = `Verificación de acceso para administrador:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`;
+    } else if (mode === '2fa') {
+      descEl.innerHTML = `Por tu seguridad, ingresa el código de 6 dígitos enviado a:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`;
+    } else if (mode === 'cred_change') {
+      descEl.innerHTML = `Como medida de protección, ingresa el código de 6 dígitos enviado a tu correo registrado:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`;
+    } else {
+      descEl.innerHTML = `Ingresa el código de 6 dígitos que enviamos a:<br><strong id="otpEmailTarget" style="color: var(--text-main);">${escapeHtml(email)}</strong>`;
+    }
   }
   if (btnEl) {
-    btnEl.innerText = mode === '2fa' ? 'Confirmar Acceso 2FA' : 'Verificar y Activar Cuenta';
+    if (mode === '2fa') btnEl.innerText = 'Confirmar Acceso';
+    else if (mode === 'cred_change') btnEl.innerText = 'Confirmar Cambio';
+    else btnEl.innerText = 'Verificar y Activar Cuenta';
   }
 
   document.querySelectorAll('.otp-digit').forEach(inp => { inp.value = ''; });
+  if (simulatedCode) {
+    showInlineBanner('otpStatusBanner', `Código de acceso simulado: ${simulatedCode}`, 'info');
+  }
   if (modal) modal.classList.add('show');
   const firstInp = document.querySelector('.otp-digit');
   if (firstInp) firstInp.focus();
@@ -661,6 +787,7 @@ function openOtpModal(email, mode = 'verify') {
 function closeOtpModal() {
   const modal = document.getElementById('otpModal');
   if (modal) modal.classList.remove('show');
+  showInlineBanner('otpStatusBanner', '');
 }
 
 function handleOtpInput(input, index) {
@@ -686,10 +813,11 @@ function handleOtpKey(e, index) {
 }
 
 async function submitOtpCode() {
+  showInlineBanner('otpStatusBanner', '');
   const inputs = document.querySelectorAll('.otp-digit');
   const code = Array.from(inputs).map(i => i.value).join('');
   if (code.length !== 6) {
-    alert('Ingresa el código completo de 6 dígitos.');
+    showInlineBanner('otpStatusBanner', 'Ingresa el código completo de 6 dígitos.', 'error');
     return;
   }
 
@@ -706,6 +834,9 @@ async function submitOtpCode() {
     if (pendingOtpMode === '2fa') {
       endpoint = '/auth/verify-2fa';
       bodyPayload = { challenge_token: pending2faChallengeToken, code: code };
+    } else if (pendingOtpMode === 'cred_change') {
+      endpoint = '/auth/confirm-credential-change';
+      bodyPayload = { challenge_token: pendingCredChangeChallengeToken, code: code };
     }
 
     const res = await apiFetch(endpoint, {
@@ -719,35 +850,147 @@ async function submitOtpCode() {
       throw new Error(data.error || 'Código incorrecto o expirado');
     }
 
+    if (pendingOtpMode === 'cred_change') {
+      pendingCredChangeChallengeToken = null;
+      const updatedUser = data.data;
+      setCurrentUser(updatedUser, data.token || getAuthToken(), data.idle_timeout_minutes);
+      populateProfileFields(updatedUser);
+      const secCur = document.getElementById('secCurrentPass');
+      const secNew = document.getElementById('secNewPass');
+      const secConf = document.getElementById('secConfirmPass');
+      if (secCur) secCur.value = '';
+      if (secNew) secNew.value = '';
+      if (secConf) secConf.value = '';
+      closeOtpModal();
+      showInlineBanner('credStatusBanner', 'Correo / contraseña actualizados con verificación segura.', 'success');
+      return;
+    }
+
     const payload = data.data || data;
     pending2faChallengeToken = null;
     setCurrentUser(payload.user, payload.token, payload.idle_timeout_minutes);
     closeOtpModal();
-    alert(`¡Verificación exitosa! Bienvenido(a) ${payload.user.name}.`);
-    navigate('client-dashboard');
+    navigate(payload.user?.role === 'admin' ? 'admin-dashboard' : 'home');
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('otpStatusBanner', err.message, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerText = pendingOtpMode === '2fa' ? 'Confirmar Acceso 2FA' : 'Verificar y Activar Cuenta';
+      if (pendingOtpMode === '2fa') btn.innerText = 'Confirmar Acceso';
+      else if (pendingOtpMode === 'cred_change') btn.innerText = 'Confirmar Cambio';
+      else btn.innerText = 'Verificar y Activar Cuenta';
     }
   }
 }
 
 async function resendOtpCode() {
   if (!pendingRegisterEmail) return;
+  showInlineBanner('otpStatusBanner', '');
   try {
     const res = await apiFetch('/auth/resend-code', {
       method: 'POST',
       skipAuthRedirect: true,
-      body: JSON.stringify({ email: pendingRegisterEmail, purpose: pendingOtpMode })
+      body: JSON.stringify({
+        email: pendingRegisterEmail,
+        purpose: pendingOtpMode === 'cred_change' ? 'credential_change' : pendingOtpMode
+      })
     });
     const data = await parseResponseJson(res);
     if (!res.ok) throw new Error(data.error || 'No se pudo reenviar el código');
-    alert('Nuevo código de verificación enviado a tu correo.');
+    if (data.simulated_code) {
+      showInlineBanner('otpStatusBanner', `Nuevo código simulado: ${data.simulated_code}`, 'info');
+    } else {
+      showInlineBanner('otpStatusBanner', 'Nuevo código enviado a tu correo.', 'success');
+    }
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('otpStatusBanner', err.message, 'error');
+  }
+}
+
+function openForgotPasswordModal() {
+  showInlineBanner('fpStatusBanner', '');
+  const loginEm = document.getElementById('loginEmail')?.value.trim() || '';
+  const fpEm = document.getElementById('fpEmail');
+  if (fpEm && loginEm) fpEm.value = loginEm;
+  const modal = document.getElementById('forgotPasswordModal');
+  if (modal) modal.classList.add('show');
+}
+
+function closeForgotPasswordModal() {
+  const modal = document.getElementById('forgotPasswordModal');
+  if (modal) modal.classList.remove('show');
+}
+
+async function handleForgotPasswordSubmit(e) {
+  e.preventDefault();
+  showInlineBanner('fpStatusBanner', '');
+  const email = document.getElementById('fpEmail')?.value.trim();
+  const honeypot = document.getElementById('fpHoneypot')?.value || '';
+  const btn = document.getElementById('btnSendResetLink');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = 'Enviando enlace...';
+  }
+  try {
+    const res = await apiFetch('/auth/forgot-password', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      body: JSON.stringify({ email, website_url: honeypot })
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo enviar el enlace');
+    showInlineBanner('fpStatusBanner', data.message || 'Revisa tu correo para abrir el enlace de recuperación.', 'success');
+  } catch (err) {
+    showInlineBanner('fpStatusBanner', err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = 'Enviar Enlace al Correo';
+    }
+  }
+}
+
+async function handleResetPasswordSubmit(e) {
+  e.preventDefault();
+  showInlineBanner('rpStatusBanner', '');
+  const token = document.getElementById('rpTokenInput')?.value.trim() || '';
+  const newPass = document.getElementById('rpNewPass')?.value || '';
+  const confirmPass = document.getElementById('rpConfirmPass')?.value || '';
+
+  if (!token) {
+    showInlineBanner('rpStatusBanner', 'El enlace de recuperación está incompleto o venció. Solicita uno nuevo.', 'error');
+    return;
+  }
+  if (newPass !== confirmPass) {
+    showInlineBanner('rpStatusBanner', 'Las contraseñas no coinciden.', 'error');
+    return;
+  }
+
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerText = 'Actualizando contraseña...';
+  }
+
+  try {
+    const res = await apiFetch('/auth/reset-password', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      body: JSON.stringify({ token, new_password: newPass })
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo restablecer la contraseña');
+
+    e.target.reset();
+    navigate('login');
+    showInlineBanner('loginStatusBanner', data.message || 'Contraseña actualizada. Ya puedes iniciar sesión.', 'success');
+  } catch (err) {
+    showInlineBanner('rpStatusBanner', err.message, 'error');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerText = 'Guardar Nueva Contraseña';
+    }
   }
 }
 
@@ -997,7 +1240,7 @@ function renderPlanDrawer() {
   const container = document.getElementById('planDrawerContent');
   const totalEl = document.getElementById('planTotalAmount');
   const countEl = document.getElementById('planDrawerCount');
-  const waBtn = document.getElementById('planWhatsAppBtn');
+  const reserveBtn = document.getElementById('planReserveBtn');
   if (!container) return;
 
   const list = getWishlist();
@@ -1015,10 +1258,9 @@ function renderPlanDrawer() {
       </div>
     `;
     if (totalEl) totalEl.textContent = `${formatMoney(0)} ${currentCurrency}`;
-    if (waBtn) {
-      waBtn.style.opacity = '0.5';
-      waBtn.style.pointerEvents = 'none';
-      waBtn.href = '#';
+    if (reserveBtn) {
+      reserveBtn.disabled = true;
+      reserveBtn.style.opacity = '0.5';
     }
     return;
   }
@@ -1050,13 +1292,19 @@ function renderPlanDrawer() {
 
   if (totalEl) totalEl.textContent = `${formatMoney(totalPen)} ${currentCurrency}`;
 
-  if (waBtn) {
-    waBtn.style.opacity = '1';
-    waBtn.style.pointerEvents = 'auto';
-    const names = savedPkgs.map(p => `• ${p.name} (${formatMoney(p.price)} ${currentCurrency})`).join('\n');
-    const msg = `¡Hola Buganvilla Tours! Deseo cotizar mi itinerario para ${savedPkgs.length} experiencia(s) en Ica:\n${names}\nTotal estimado: ${formatMoney(totalPen)} ${currentCurrency}. ¿Tienen disponibilidad de fechas?`;
-    waBtn.href = `https://wa.me/${COMPANY.whatsappRaw}?text=${encodeURIComponent(msg)}`;
+  if (reserveBtn) {
+    reserveBtn.disabled = false;
+    reserveBtn.style.opacity = '1';
   }
+}
+
+function bookFirstWishlistItem() {
+  const list = getWishlist();
+  const allPkgs = getStoredPackages();
+  const first = allPkgs.find(p => list.includes(p.id));
+  if (!first) return;
+  togglePlanDrawer();
+  startBookingFlow(first.id);
 }
 
 /* ==========================================================================
@@ -1172,17 +1420,51 @@ function initScrollReveal() {
 }
 
 /* ==========================================================================
-   09 · HERO TERRITORY SELECTOR (GABO +10% FUSION)
+   09 · HERO TERRITORY BACKGROUND CAROUSEL (10s AUTO + CLICK SWITCH)
    ========================================================================== */
-function selectHeroTerritory(destKey) {
+const HERO_DEST_ORDER = ['huacachina', 'paracas', 'nasca', 'ica'];
+let activeHeroDestIndex = 0;
+let heroCarouselTimer = null;
+
+function resetHeroCarouselTimer() {
+  if (heroCarouselTimer) clearInterval(heroCarouselTimer);
+  heroCarouselTimer = setInterval(() => {
+    const nextIdx = (activeHeroDestIndex + 1) % HERO_DEST_ORDER.length;
+    selectHeroTerritory(HERO_DEST_ORDER[nextIdx], false);
+  }, 10000);
+}
+
+function selectHeroTerritory(destKey, restartTimer = true) {
+  const idx = HERO_DEST_ORDER.indexOf(destKey);
+  if (idx !== -1) activeHeroDestIndex = idx;
+
   document.querySelectorAll('.hero-dest-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-dest') === destKey);
+    const isMatch = btn.getAttribute('data-dest') === destKey;
+    btn.classList.toggle('active', isMatch);
+    const bar = btn.querySelector('.hero-dest-bar');
+    if (bar && isMatch) {
+      bar.style.animation = 'none';
+      void bar.offsetWidth;
+      bar.style.animation = '';
+    }
+  });
+
+  document.querySelectorAll('.hero-bg-slide').forEach(slide => {
+    slide.classList.toggle('active', slide.getAttribute('data-dest') === destKey);
   });
 
   const destSelect = document.getElementById('bookBarDest');
   if (destSelect) {
     destSelect.value = destKey;
   }
+
+  if (restartTimer) {
+    resetHeroCarouselTimer();
+  }
+}
+
+function initHeroCarousel() {
+  selectHeroTerritory(HERO_DEST_ORDER[0], true);
 }
 
 /* ==========================================================================
@@ -1284,7 +1566,7 @@ async function handleContactSubmit(e) {
     if (!res.ok) {
       throw new Error(data.error || 'No se pudo enviar el mensaje.');
     }
-    alert(`¡Gracias ${name}! Tu solicitud ha sido enviada a reservas@buganvillatours.com.pe. Un coordinador se comunicará contigo vía WhatsApp en breve.`);
+    alert(`¡Gracias ${name}! Tu solicitud ha sido enviada a reservas@buganvillatours.com.pe. Un asesor se comunicará contigo por correo electrónico en breve.`);
     e.target.reset();
   } catch (err) {
     alert(err.message || 'Ocurrió un error al enviar tu consulta.');
@@ -1312,15 +1594,13 @@ function startBookingFlow(pkgId) {
   bookingWizard.package = p;
   bookingWizard.pax = 2;
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const dateStr = tomorrow.toISOString().split('T')[0];
+  const dateStr = getLimaTomorrowISO();
   bookingWizard.date = dateStr;
 
   const dateInput = document.getElementById('wDateInput');
   if (dateInput) {
     dateInput.value = dateStr;
-    dateInput.min = new Date().toISOString().split('T')[0];
+    dateInput.min = getLimaTodayISO();
   }
 
   const paxInput = document.getElementById('wPaxInput');
@@ -1459,7 +1739,7 @@ function renderSummaryStep() {
       <div><span style="font-size: 0.82rem; color: var(--text-dim);">Fecha Seleccionada:</span><br><strong>${escapeHtml(bookingWizard.date)}</strong></div>
       <div><span style="font-size: 0.82rem; color: var(--text-dim);">Cantidad de Viajeros:</span><br><strong>${Number(bookingWizard.pax)} ${bookingWizard.pax === 1 ? 'Persona' : 'Personas'}</strong></div>
       <div><span style="font-size: 0.82rem; color: var(--text-dim);">Titular de Reserva:</span><br><strong>${escapeHtml(t.name)} (Doc: ${escapeHtml(t.doc)})</strong></div>
-      <div><span style="font-size: 0.82rem; color: var(--text-dim);">WhatsApp / Email:</span><br><strong>${escapeHtml(t.phone)}</strong></div>
+      <div><span style="font-size: 0.82rem; color: var(--text-dim);">Teléfono de Contacto:</span><br><strong>${escapeHtml(t.phone)}</strong></div>
     </div>
 
     <div style="background: var(--sand-50); padding: 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
@@ -1541,6 +1821,10 @@ async function processPayment(methodTitle) {
   let bookingRef = 'BGN-' + Math.floor(10000 + Math.random() * 90000);
   let finalTotalFormatted = formatMoney(bookingWizard.totalPen);
 
+  let receiptEmailed = false;
+  let receiptEmailTarget = bookingWizard.titular.email || '';
+  let receiptIssueDate = formatLimaDateTimeNow();
+
   try {
     const bookingPayload = {
       package_id: bookingWizard.package.id,
@@ -1571,7 +1855,7 @@ async function processPayment(methodTitle) {
       bookingWizard.accessToken = bObj.access_token || '';
       if (bObj.total_formatted) finalTotalFormatted = bObj.total_formatted;
 
-      await apiFetch('/payments/process', {
+      const pRes = await apiFetch('/payments/process', {
         method: 'POST',
         headers: bookingWizard.accessToken ? { 'X-Booking-Token': bookingWizard.accessToken } : {},
         body: JSON.stringify({
@@ -1583,20 +1867,39 @@ async function processPayment(methodTitle) {
           operation_code: document.getElementById('yapeTokenInput')?.value || document.getElementById('plinTokenInput')?.value || 'SIM-849201'
         })
       });
+      if (pRes.ok) {
+        const pData = await parseResponseJson(pRes);
+        receiptEmailed = Boolean(pData.receipt_emailed);
+        if (pData.receipt_email_target) receiptEmailTarget = pData.receipt_email_target;
+        if (pData.voucher?.issue_date) receiptIssueDate = pData.voucher.issue_date;
+      }
     }
   } catch (err) {
-    console.warn('Backend payment sync fallback to local storage:', err.message);
+    console.warn('No se pudo sincronizar el comprobante en este momento:', err.message);
   }
 
   setTimeout(() => {
     if (procBox) procBox.style.display = 'none';
 
     document.getElementById('vCode').innerText = bookingRef;
+    const issueEl = document.getElementById('vIssueDate');
+    if (issueEl) issueEl.innerText = receiptIssueDate;
     document.getElementById('vName').innerText = bookingWizard.titular.name;
     document.getElementById('vPackage').innerText = bookingWizard.package.name;
-    document.getElementById('vDate').innerText = bookingWizard.date;
+    document.getElementById('vDate').innerText = formatLimaDate(bookingWizard.date);
     document.getElementById('vMethod').innerText = `${methodTitle} (${currentCurrency})`;
     document.getElementById('vTotal').innerText = finalTotalFormatted;
+
+    const emailNoticeEl = document.getElementById('vEmailNotice');
+    const emailTargetEl = document.getElementById('vEmailTarget');
+    if (emailNoticeEl && emailTargetEl) {
+      if (receiptEmailed && receiptEmailTarget) {
+        emailTargetEl.innerText = receiptEmailTarget;
+        emailNoticeEl.style.display = 'inline-flex';
+      } else {
+        emailNoticeEl.style.display = 'none';
+      }
+    }
 
     goToStep(5);
   }, 900);
@@ -1609,6 +1912,10 @@ function downloadVoucher() {
 /* ==========================================================================
    CLIENT DASHBOARD ("MIS RESERVAS" & PERFIL)
    ========================================================================== */
+let clientBookingsMap = {};
+let pendingDeleteRefCode = null;
+let pendingDeleteAction = 'cancel'; // 'cancel' or 'delete'
+
 function switchClientView(tabKey) {
   ['home', 'bookings', 'profile'].forEach(k => {
     const el = document.getElementById(`cTab-${k}`);
@@ -1642,7 +1949,7 @@ async function initClientDashboard() {
   const container = document.getElementById('clientBookingsTable') || document.getElementById('clientBookingsTableBody');
   const fullContainer = document.getElementById('clientFullBookingsTable');
   if (container) {
-    container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px;">Cargando tus reservas seguras...</td></tr>`;
+    container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px;">Cargando tus reservas...</td></tr>`;
   }
 
   try {
@@ -1650,6 +1957,11 @@ async function initClientDashboard() {
     if (!res.ok) throw new Error('No autorizado');
     const data = await parseResponseJson(res);
     const list = data.data || [];
+
+    clientBookingsMap = {};
+    list.forEach(b => {
+      clientBookingsMap[b.reference_code] = b;
+    });
 
     const kpiUp = document.getElementById('cKpiUpcoming');
     const kpiDone = document.getElementById('cKpiCompleted');
@@ -1664,28 +1976,52 @@ async function initClientDashboard() {
     }
 
     const rowsHtml = list.map(b => {
-      const isConfirmed = b.status === 'confirmada' || b.status === 'completada';
-      const badgeCls = isConfirmed ? 'badge-teal' : 'badge-gold';
-      const badgeText = isConfirmed ? 'Confirmada' : (b.status === 'pendiente' ? 'Pendiente' : escapeHtml(b.status));
+      const st = (b.status || 'pendiente').toLowerCase();
+      let badgeCls = 'badge-gold';
+      let badgeText = 'Pendiente';
+      if (st === 'confirmada') { badgeCls = 'badge-teal'; badgeText = 'Confirmada'; }
+      else if (st === 'completada') { badgeCls = 'badge-primary'; badgeText = 'Completada'; }
+      else if (st === 'cancelada') { badgeCls = 'badge-danger'; badgeText = 'Cancelada'; }
+
       const pkgTitle = escapeHtml(b.package_name || b.package?.name || 'Tour en Ica');
       const totalAmount = escapeHtml(b.total_formatted || formatMoney(b.total_amount_pen || b.total_amount || 0, b.currency));
       const refSafe = escapeHtml(b.reference_code);
 
-      const waMsg = encodeURIComponent(`Hola Buganvilla Tours, consulto sobre mi reserva ${b.reference_code} (${b.package_name || 'Tour'}).`);
-      const waUrl = `https://wa.me/${COMPANY.whatsappRaw}?text=${waMsg}`;
+      let actionsHtml = '';
+      if (st === 'cancelada') {
+        actionsHtml = `
+          <button type="button" class="btn-booking-delete" onclick="openDeleteBookingModal('${refSafe}', 'delete')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+            Eliminar
+          </button>
+        `;
+      } else if (st === 'completada') {
+        actionsHtml = `<span style="font-size: 0.78rem; color: var(--text-dim); font-weight: 600;">Finalizada</span>`;
+      } else {
+        actionsHtml = `
+          <button type="button" class="btn-booking-edit" onclick="openEditBookingModal('${refSafe}')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            Editar
+          </button>
+          <button type="button" class="btn-booking-delete" onclick="openDeleteBookingModal('${refSafe}', 'cancel')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg>
+            Cancelar
+          </button>
+        `;
+      }
 
       return `
         <tr>
           <td><strong style="color: var(--primary);">${refSafe}</strong></td>
           <td>${pkgTitle}</td>
-          <td>${escapeHtml(b.booking_date)}</td>
+          <td>${escapeHtml(formatLimaDate(b.booking_date))}</td>
           <td>${Number(b.travelers) || 1} Personas</td>
           <td><strong>${totalAmount}</strong></td>
           <td><span class="badge ${badgeCls}">${badgeText}</span></td>
-          <td>
-            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark" style="padding: 4px 10px; font-size: 0.78rem;">
-              WhatsApp
-            </a>
+          <td style="text-align: right;">
+            <div class="booking-actions-row">
+              ${actionsHtml}
+            </div>
           </td>
         </tr>
       `;
@@ -1696,6 +2032,157 @@ async function initClientDashboard() {
   } catch (err) {
     if (container) {
       container.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-dim);">Inicia sesión nuevamente para ver tus reservas.</td></tr>`;
+    }
+  }
+}
+
+function openEditBookingModal(refCode) {
+  const b = clientBookingsMap[refCode];
+  if (!b) return;
+  showInlineBanner('ebStatusBanner', '');
+
+  const pkgSelect = document.getElementById('ebPackage');
+  if (pkgSelect) {
+    const pkgs = getStoredPackages();
+    pkgSelect.innerHTML = pkgs.map(p => `<option value="${Number(p.id)}">${escapeHtml(p.name)} (${escapeHtml(formatMoney(p.price, b.currency || 'PEN'))})</option>`).join('');
+    pkgSelect.value = String(b.package_id || pkgs[0]?.id || 1);
+  }
+
+  document.getElementById('ebReferenceCode').value = b.reference_code;
+  document.getElementById('ebRefBadge').innerText = b.reference_code;
+  const dateInp = document.getElementById('ebDate');
+  dateInp.value = b.booking_date || '';
+  dateInp.min = getLimaTodayISO();
+
+  document.getElementById('ebTravelers').value = b.travelers || 1;
+  document.getElementById('ebCurrency').value = b.currency || 'PEN';
+  document.getElementById('ebTitularName').value = b.titular_name || '';
+  document.getElementById('ebTitularDoc').value = b.titular_doc || '';
+  document.getElementById('ebTitularPhone').value = b.titular_phone || '';
+  document.getElementById('ebTitularEmail').value = b.titular_email || '';
+  document.getElementById('ebHotelPickup').value = b.hotel_pickup || '';
+  document.getElementById('ebNotes').value = b.notes || '';
+
+  updateEditBookingTotalPreview();
+  const modal = document.getElementById('editBookingModal');
+  if (modal) modal.classList.add('show');
+}
+
+function updateEditBookingTotalPreview() {
+  const pkgId = Number(document.getElementById('ebPackage')?.value || 1);
+  const travelers = Math.max(1, parseInt(document.getElementById('ebTravelers')?.value || '1', 10));
+  const curCode = document.getElementById('ebCurrency')?.value || 'PEN';
+  const pkg = getStoredPackages().find(p => Number(p.id) === pkgId);
+  const totalPen = (pkg ? Number(pkg.price) : 0) * travelers;
+  const prevEl = document.getElementById('ebTotalPreview');
+  if (prevEl) {
+    prevEl.innerText = formatMoney(totalPen, curCode);
+  }
+}
+
+function closeEditBookingModal() {
+  const modal = document.getElementById('editBookingModal');
+  if (modal) modal.classList.remove('show');
+}
+
+async function handleEditBookingSubmit(e) {
+  e.preventDefault();
+  showInlineBanner('ebStatusBanner', '');
+  const refCode = document.getElementById('ebReferenceCode').value.trim();
+  const btn = document.getElementById('btnSaveEditBooking');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = 'Guardando...';
+  }
+
+  try {
+    const payload = {
+      package_id: Number(document.getElementById('ebPackage').value),
+      booking_date: document.getElementById('ebDate').value,
+      travelers: parseInt(document.getElementById('ebTravelers').value, 10),
+      currency: document.getElementById('ebCurrency').value,
+      titular_name: document.getElementById('ebTitularName').value.trim(),
+      titular_doc: document.getElementById('ebTitularDoc').value.trim(),
+      titular_phone: document.getElementById('ebTitularPhone').value.trim(),
+      titular_email: document.getElementById('ebTitularEmail').value.trim(),
+      hotel_pickup: document.getElementById('ebHotelPickup').value.trim(),
+      notes: document.getElementById('ebNotes').value.trim()
+    };
+
+    const res = await apiFetch(`/bookings/${encodeURIComponent(refCode)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo actualizar la reserva');
+
+    closeEditBookingModal();
+    const adminView = document.getElementById('view-admin-dashboard');
+    if (adminView && adminView.classList.contains('active')) {
+      await Promise.all([loadAdminBookings(), loadAdminOverview()]);
+    } else {
+      await initClientDashboard();
+    }
+  } catch (err) {
+    showInlineBanner('ebStatusBanner', err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = 'Guardar Cambios';
+    }
+  }
+}
+
+function openDeleteBookingModal(refCode, actionMode = 'cancel') {
+  const b = clientBookingsMap[refCode];
+  pendingDeleteRefCode = refCode;
+  pendingDeleteAction = actionMode;
+  const codeEl = document.getElementById('dbCodeLabel');
+  const pkgEl = document.getElementById('dbPkgLabel');
+  const modal = document.getElementById('deleteBookingModal');
+  const titleEl = modal?.querySelector('h3');
+  const btn = document.getElementById('btnConfirmDeleteBooking');
+  if (codeEl) codeEl.innerText = refCode;
+  if (pkgEl) pkgEl.innerText = b?.package_name || 'Tour Buganvilla';
+  if (titleEl) {
+    titleEl.innerText = actionMode === 'cancel' ? 'Cancelar Reserva' : 'Eliminar Reserva';
+  }
+  if (btn) {
+    btn.innerText = actionMode === 'cancel' ? 'Sí, Cancelar Reserva' : 'Sí, Eliminar Reserva';
+  }
+  if (modal) modal.classList.add('show');
+}
+
+function closeDeleteBookingModal() {
+  pendingDeleteRefCode = null;
+  const modal = document.getElementById('deleteBookingModal');
+  if (modal) modal.classList.remove('show');
+}
+
+async function confirmDeleteBooking() {
+  if (!pendingDeleteRefCode) return;
+  const btn = document.getElementById('btnConfirmDeleteBooking');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = pendingDeleteAction === 'cancel' ? 'Cancelando...' : 'Eliminando...';
+  }
+  try {
+    const endpoint = pendingDeleteAction === 'cancel'
+      ? `/bookings/${encodeURIComponent(pendingDeleteRefCode)}/cancel`
+      : `/bookings/${encodeURIComponent(pendingDeleteRefCode)}`;
+    const method = pendingDeleteAction === 'cancel' ? 'POST' : 'DELETE';
+    const res = await apiFetch(endpoint, { method });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo procesar la reserva');
+
+    closeDeleteBookingModal();
+    await initClientDashboard();
+  } catch (err) {
+    closeDeleteBookingModal();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = pendingDeleteAction === 'cancel' ? 'Sí, Cancelar Reserva' : 'Sí, Eliminar Reserva';
     }
   }
 }
@@ -1734,6 +2221,7 @@ async function refreshClientProfileData() {
 
 async function handleSaveProfile(e) {
   e.preventDefault();
+  showInlineBanner('profileStatusBanner', '');
   const name = document.getElementById('pName')?.value.trim();
   const phone = document.getElementById('pPhone')?.value.trim();
   const document_type = document.getElementById('pDocType')?.value || 'DNI';
@@ -1763,33 +2251,42 @@ async function handleSaveProfile(e) {
     populateProfileFields(updatedUser);
     renderUserAvatar(updatedUser.avatar_url, updatedUser.name);
     applyUserTheme(updatedUser.theme_preference);
-    alert('Perfil y preferencias guardados correctamente.');
+    showInlineBanner('profileStatusBanner', 'Perfil y preferencias guardados correctamente.', 'success');
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('profileStatusBanner', err.message, 'error');
   }
 }
 
 async function handleToggle2FA(enabled) {
+  showInlineBanner('credStatusBanner', '');
   try {
     const res = await apiFetch('/auth/security-settings', {
       method: 'PUT',
       body: JSON.stringify({ two_factor_enabled: Boolean(enabled) })
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Error al actualizar 2FA');
+    if (!res.ok) throw new Error(data.error || 'Error al actualizar verificación en 2 pasos');
     const u = data.data;
     setCurrentUser(u, getAuthToken());
     populateProfileFields(u);
+    showInlineBanner('credStatusBanner', `Verificación en 2 pasos por correo ${enabled ? 'activada' : 'desactivada'}.`, 'success');
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('credStatusBanner', err.message, 'error');
   }
 }
 
 async function handleUpdateCredentials(e) {
   e.preventDefault();
+  showInlineBanner('credStatusBanner', '');
   const newEmail = document.getElementById('secEmail')?.value.trim();
   const currentPassword = document.getElementById('secCurrentPass')?.value || '';
   const newPassword = document.getElementById('secNewPass')?.value || '';
+  const confirmPassword = document.getElementById('secConfirmPass')?.value || '';
+
+  if (newPassword && newPassword !== confirmPassword) {
+    showInlineBanner('credStatusBanner', 'La nueva contraseña y su confirmación no coinciden.', 'error');
+    return;
+  }
 
   try {
     const res = await apiFetch('/auth/security-settings', {
@@ -1801,17 +2298,831 @@ async function handleUpdateCredentials(e) {
       })
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'No se pudieron actualizar las credenciales');
+    if (!res.ok) throw new Error(data.error || 'No se pudo solicitar el cambio');
+
+    if (data.requires_otp) {
+      const payload = data.data || data;
+      pendingCredChangeChallengeToken = payload.challenge_token;
+      openOtpModal(payload.email || getCurrentUser()?.email, 'cred_change');
+      return;
+    }
 
     const updatedUser = data.data;
-    setCurrentUser(updatedUser, data.token || getAuthToken(), data.idle_timeout_minutes);
+    setCurrentUser(updatedUser, getAuthToken());
     populateProfileFields(updatedUser);
-    document.getElementById('secCurrentPass').value = '';
-    document.getElementById('secNewPass').value = '';
-    alert('Correo / contraseña actualizados correctamente.');
+    showInlineBanner('credStatusBanner', 'Configuración actualizada correctamente.', 'success');
   } catch (err) {
-    alert(err.message);
+    showInlineBanner('credStatusBanner', err.message, 'error');
   }
+}
+
+/* ==========================================================================
+   PUBLIC SITE CONTENT (CONTROLLED BY ADMIN CMS)
+   ========================================================================== */
+let currentSiteContent = {};
+
+function sanitizeHeroTitleHtml(raw) {
+  const escaped = escapeHtml(raw || '');
+  return escaped.replace(/&lt;i&gt;/gi, '<i>').replace(/&lt;\/i&gt;/gi, '</i>');
+}
+
+function applySiteContent(cfg) {
+  if (!cfg || typeof cfg !== 'object') return;
+  currentSiteContent = cfg;
+
+  const promoBar = document.getElementById('sitePromoBar');
+  const promoText = document.getElementById('sitePromoText');
+  if (promoBar) {
+    const enabled = String(cfg.promo_banner_enabled) === 'true';
+    promoBar.style.display = enabled ? 'block' : 'none';
+    if (promoText && cfg.promo_banner_text) promoText.textContent = cfg.promo_banner_text;
+  }
+
+  const hTitle = document.getElementById('pubHeroTitle');
+  if (hTitle && cfg.hero_title) hTitle.innerHTML = sanitizeHeroTitleHtml(cfg.hero_title);
+
+  const hSub = document.getElementById('pubHeroSubtitle');
+  if (hSub && cfg.hero_subtitle) hSub.textContent = cfg.hero_subtitle;
+
+  const cta1 = document.getElementById('pubHeroCtaPrimary');
+  if (cta1 && cfg.hero_cta_primary) cta1.textContent = cfg.hero_cta_primary;
+
+  const cta2 = document.getElementById('pubHeroCtaSecondary');
+  if (cta2 && cfg.hero_cta_secondary) cta2.textContent = cfg.hero_cta_secondary;
+
+  const sectionToggles = {
+    experiencias: cfg.show_section_experiencias,
+    destinos: cfg.show_section_destinos,
+    paquetes: cfg.show_section_paquetes,
+    institucional: cfg.show_section_institucional,
+    contacto: cfg.show_section_contacto,
+  };
+  Object.entries(sectionToggles).forEach(([secId, val]) => {
+    const el = document.getElementById(secId);
+    if (el && val !== undefined) {
+      el.style.display = String(val) === 'false' ? 'none' : '';
+    }
+  });
+
+  const waFloat = document.getElementById('whatsappFloatBtn');
+  if (waFloat) {
+    if (cfg.show_whatsapp_float !== undefined) {
+      waFloat.style.display = String(cfg.show_whatsapp_float) === 'false' ? 'none' : 'flex';
+    }
+    if (cfg.company_whatsapp_raw) {
+      COMPANY.whatsappRaw = cfg.company_whatsapp_raw;
+      waFloat.href = `https://wa.me/${encodeURIComponent(cfg.company_whatsapp_raw)}?text=Hola%20Buganvilla%20Tours,%20deseo%20informaci%C3%B3n%20sobre%20los%20paquetes%20en%20Ica`;
+    }
+  }
+
+  const addrEl = document.getElementById('pubContactAddress');
+  if (addrEl && cfg.company_address) addrEl.textContent = cfg.company_address;
+
+  const phoneEl = document.getElementById('pubContactPhone');
+  if (phoneEl && cfg.company_phone) phoneEl.textContent = cfg.company_phone;
+
+  const emailEl = document.getElementById('pubContactEmail');
+  if (emailEl && cfg.company_email) emailEl.textContent = cfg.company_email;
+
+  const yapeEl = document.getElementById('pubYapeNumber');
+  if (yapeEl && cfg.yape_number) yapeEl.textContent = cfg.yape_number;
+
+  const misionEl = document.getElementById('pubMisionText');
+  if (misionEl && cfg.company_mision) misionEl.textContent = `"${cfg.company_mision}"`;
+
+  const visionEl = document.getElementById('pubVisionText');
+  if (visionEl && cfg.company_vision) visionEl.textContent = `"${cfg.company_vision}"`;
+}
+
+async function loadPublicSiteContent() {
+  try {
+    const res = await fetch(`${API_BASE}/info/site-content`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.data) applySiteContent(data.data);
+    }
+  } catch (_) {}
+}
+
+/* ==========================================================================
+   LIVE DESTINATIONS LOADER (CONTROLLED BY ADMIN DESTINATIONS TAB)
+   ========================================================================== */
+async function loadLiveDestinations() {
+  const grid = document.getElementById('homeDestinationsGrid');
+  if (!grid) return;
+  try {
+    const res = await fetch(`${API_BASE}/tours/destinations`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = data.data || [];
+    if (!list.length) return;
+
+    grid.innerHTML = list.map((d, idx) => {
+      const delayCls = `delay-${(idx % 3) + 1}`;
+      const fk = escapeHtml(d.filter_key || 'all');
+      const imgSafe = escapeHtml(d.image_url || 'frontend/images/hero-huacachina.jpg');
+      return `
+        <div class="dest-card reveal-up is-visible ${delayCls}" onclick="selectDestinationAndFilter('${fk}')">
+          <div class="dest-card-bg" style="background-image: url('${imgSafe}');"></div>
+          <div class="dest-card-overlay">
+            <span class="dest-tag">${escapeHtml(d.tag || 'Ica · Perú')}</span>
+            <h3 class="dest-name">${escapeHtml(d.name)}</h3>
+            <p class="dest-desc">${escapeHtml(d.description)}</p>
+            <div class="dest-action-pill">
+              <span>Explorar paquetes →</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (_) {}
+}
+
+/* ==========================================================================
+   ADMIN DASHBOARD CONTROLLER (RBAC PROTECTED + 15 MIN IDLE TIMEOUT)
+   ========================================================================== */
+let adminPackagesMap = {};
+let adminDestinationsMap = {};
+let adminAllBookingsCache = [];
+let activeAdminBookingFilter = 'all';
+
+function _bookingStatusBadgeHtml(status) {
+  const st = (status || 'pendiente').toLowerCase();
+  if (st === 'confirmada') return `<span class="badge badge-teal">Confirmada</span>`;
+  if (st === 'completada') return `<span class="badge badge-primary">Completada</span>`;
+  if (st === 'cancelada') return `<span class="badge badge-danger">Cancelada</span>`;
+  return `<span class="badge badge-gold">Pendiente</span>`;
+}
+
+function switchAdminView(tabKey) {
+  ['kpis', 'reservas', 'paquetes', 'destinos', 'usuarios', 'perfil'].forEach(k => {
+    const el = document.getElementById(`aTab-${k}`);
+    const btn = document.getElementById(`aBtn-${k}`);
+    if (el) el.style.display = (k === tabKey) ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', k === tabKey);
+  });
+
+  if (tabKey === 'kpis') loadAdminOverview();
+  else if (tabKey === 'reservas') loadAdminBookings();
+  else if (tabKey === 'paquetes') loadAdminPackages();
+  else if (tabKey === 'destinos') loadAdminDestinations();
+  else if (tabKey === 'usuarios') loadAdminUsersAndMessages();
+  else if (tabKey === 'perfil') populateAdminProfile();
+}
+
+async function initAdminDashboard() {
+  const user = getCurrentUser();
+  if (!user || user.role !== 'admin') {
+    navigate('home');
+    return;
+  }
+  const nameEl = document.getElementById('aSideName');
+  if (nameEl) nameEl.innerText = user.name || 'Administración';
+  renderUserAvatar(user.avatar_url, user.name || 'A');
+  applyUserTheme(user.theme_preference || localStorage.getItem('buganvilla_theme') || 'light');
+
+  switchAdminView('kpis');
+}
+
+async function loadAdminOverview() {
+  const clockEl = document.getElementById('admLimaClock');
+  if (clockEl) clockEl.innerText = formatLimaDateTimeNow();
+
+  try {
+    const res = await apiFetch('/admin/overview', { method: 'GET' });
+    if (!res.ok) return;
+    const d = (await parseResponseJson(res)).data || {};
+
+    const revEl = document.getElementById('admKpiRevenue');
+    const bkEl = document.getElementById('admKpiBookings');
+    const usrEl = document.getElementById('admKpiUsers');
+    const trEl = document.getElementById('admKpiTours');
+    const msgBadge = document.getElementById('admKpiMessagesBadge');
+
+    if (revEl) revEl.innerText = `S/. ${Number(d.confirmed_revenue_pen || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (bkEl) bkEl.innerText = String(d.active_bookings || 0);
+    if (usrEl) usrEl.innerText = String(d.total_users || 0);
+    if (trEl) trEl.innerText = `${d.active_tours || 0} Tours · ${d.active_destinations || 0} Dest.`;
+    if (msgBadge) msgBadge.innerText = `${d.unread_messages || 0} consultas nuevas`;
+
+    // Interactive status summary chips
+    const chipsEl = document.getElementById('admStatusSummaryChips');
+    if (chipsEl) {
+      const sc = d.status_counts || {};
+      const items = [
+        { key: 'confirmada', label: 'Confirmadas', count: sc.confirmada || 0, cls: 'badge-teal' },
+        { key: 'pendiente', label: 'Pendientes', count: sc.pendiente || 0, cls: 'badge-gold' },
+        { key: 'completada', label: 'Completadas', count: sc.completada || 0, cls: 'badge-primary' },
+        { key: 'cancelada', label: 'Canceladas', count: sc.cancelada || 0, cls: 'badge-danger' },
+      ];
+      chipsEl.innerHTML = items.map(it => `
+        <button type="button" class="adm-status-chip" onclick="jumpToAdminBookingsFilter('${it.key}')">
+          <span class="badge ${it.cls}">${it.label}</span>
+          <strong>${it.count}</strong>
+        </button>
+      `).join('');
+    }
+
+    // Monthly revenue bars
+    const chartEl = document.getElementById('admMonthlyChart');
+    if (chartEl) {
+      const series = d.monthly_revenue || [];
+      if (!series.length) {
+        chartEl.innerHTML = `<div style="width: 100%; text-align: center; color: var(--text-dim); align-self: center;">Aún no hay ingresos confirmados registrados.</div>`;
+      } else {
+        const maxVal = Math.max(...series.map(s => Number(s.total_pen) || 1), 1);
+        chartEl.innerHTML = series.map((s, idx) => {
+          const pct = Math.max(14, Math.round((Number(s.total_pen) / maxVal) * 100));
+          const isLast = idx === series.length - 1;
+          return `
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end;" title="${escapeHtml(s.month)}: S/. ${Number(s.total_pen).toFixed(2)}">
+              <small style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted);">S/. ${Number(s.total_pen).toFixed(0)}</small>
+              <div style="width: 100%; max-width: 64px; background: ${isLast ? 'var(--primary)' : 'var(--primary-soft)'}; height: ${pct}%; border-radius: 8px 8px 4px 4px; transition: height 0.4s ease;"></div>
+              <span style="font-size: 0.75rem; font-weight: ${isLast ? '700' : '500'}; color: ${isLast ? 'var(--primary)' : 'var(--text-dim)'};">${escapeHtml(s.month)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // Payment methods breakdown
+    const payEl = document.getElementById('admPaymentBreakdown');
+    if (payEl) {
+      const pb = d.payment_breakdown || [];
+      if (!pb.length) {
+        payEl.innerHTML = `<div style="color: var(--text-dim); font-size: 0.88rem;">Aún no hay pagos registrados.</div>`;
+      } else {
+        payEl.innerHTML = pb.map(item => `
+          <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 5px;">
+              <strong>${escapeHtml(item.method)}</strong>
+              <span style="color: var(--text-muted);">${item.count} pago(s) · <strong>${item.pct}%</strong></span>
+            </div>
+            <div style="height: 8px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden;">
+              <div style="height: 100%; width: ${Math.max(6, item.pct)}%; background: linear-gradient(90deg, var(--primary), var(--accent-gold)); border-radius: 999px;"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // Recent bookings preview
+    const recentBody = document.getElementById('admRecentBookingsBody');
+    if (recentBody) {
+      const recent = d.recent_bookings || [];
+      if (!recent.length) {
+        recentBody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-dim);">No hay reservas registradas todavía.</td></tr>`;
+      } else {
+        recentBody.innerHTML = recent.map(b => `
+          <tr>
+            <td><strong style="color: var(--primary);">${escapeHtml(b.reference_code)}</strong></td>
+            <td>${escapeHtml(b.titular_name)}</td>
+            <td>${escapeHtml(b.package_name || 'Tour')}</td>
+            <td>${escapeHtml(formatLimaDate(b.booking_date))}</td>
+            <td><strong>${escapeHtml(b.total_formatted || '')}</strong></td>
+            <td>${_bookingStatusBadgeHtml(b.status)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+  } catch (_) {}
+}
+
+function jumpToAdminBookingsFilter(statusKey) {
+  activeAdminBookingFilter = statusKey;
+  switchAdminView('reservas');
+}
+
+function filterAdminBookings(statusKey) {
+  activeAdminBookingFilter = statusKey;
+  document.querySelectorAll('#adminBookingFilters .filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-bfilter') === statusKey);
+  });
+  renderAdminBookingsTable();
+}
+
+function renderAdminBookingsTable() {
+  const tbody = document.getElementById('adminBookingsTable');
+  if (!tbody) return;
+  const filtered = activeAdminBookingFilter === 'all'
+    ? adminAllBookingsCache
+    : adminAllBookingsCache.filter(b => (b.status || '').toLowerCase() === activeAdminBookingFilter);
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 28px; color: var(--text-dim);">No hay reservas en esta categoría.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(b => `
+    <tr>
+      <td><strong style="color: var(--primary);">${escapeHtml(b.reference_code)}</strong></td>
+      <td>
+        <div style="font-weight: 700;">${escapeHtml(b.titular_name)}</div>
+        <small style="color: var(--text-dim);">${escapeHtml(b.titular_email)}</small>
+      </td>
+      <td>${escapeHtml(b.package_name || 'Tour')}</td>
+      <td>${escapeHtml(formatLimaDate(b.booking_date))}</td>
+      <td>${Number(b.travelers) || 1}</td>
+      <td><strong>${escapeHtml(b.total_formatted || '')}</strong></td>
+      <td>${_bookingStatusBadgeHtml(b.status)}</td>
+    </tr>
+  `).join('');
+}
+
+async function loadAdminBookings() {
+  const tbody = document.getElementById('adminBookingsTable');
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px;">Cargando reservas...</td></tr>`;
+  try {
+    const res = await apiFetch('/admin/bookings', { method: 'GET' });
+    if (!res.ok) throw new Error('Sin permisos');
+    adminAllBookingsCache = (await parseResponseJson(res)).data || [];
+    document.querySelectorAll('#adminBookingFilters .filter-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-bfilter') === activeAdminBookingFilter);
+    });
+    renderAdminBookingsTable();
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-dim);">No se pudieron cargar las reservas.</td></tr>`;
+  }
+}
+
+async function loadAdminPackages() {
+  const tbody = document.getElementById('adminPackagesTable');
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px;">Cargando paquetes...</td></tr>`;
+  try {
+    const res = await apiFetch('/admin/packages', { method: 'GET' });
+    if (!res.ok) throw new Error('Sin permisos');
+    const list = (await parseResponseJson(res)).data || [];
+    adminPackagesMap = {};
+    list.forEach(p => { adminPackagesMap[p.id] = p; });
+
+    tbody.innerHTML = list.map(p => `
+      <tr>
+        <td>#${Number(p.id)}</td>
+        <td>
+          <div style="font-weight: 700;">${escapeHtml(p.name)}</div>
+          <small style="color: var(--text-dim);">Cupo máx: ${Number(p.max_capacity || 20)} pax</small>
+        </td>
+        <td><span class="badge badge-primary">${escapeHtml(p.category)}</span></td>
+        <td>${escapeHtml(p.duration)}</td>
+        <td><strong>S/. ${Number(p.price_pen || p.price).toFixed(2)}</strong></td>
+        <td>
+          <span class="badge ${p.is_active ? 'badge-teal' : 'badge-gold'}">${p.is_active ? 'Visible' : 'Oculto'}</span>
+        </td>
+        <td style="text-align: right;">
+          <div class="booking-actions-row">
+            <button type="button" class="btn-booking-edit" onclick="openAdminPackageModal(${Number(p.id)})">Editar</button>
+            <button type="button" class="btn-booking-edit" onclick="toggleAdminPackageActive(${Number(p.id)}, ${p.is_active ? 'false' : 'true'})">${p.is_active ? 'Ocultar' : 'Publicar'}</button>
+            <button type="button" class="btn-booking-delete" onclick="deleteAdminPackage(${Number(p.id)})">Eliminar</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch (_) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--text-dim);">No se pudieron cargar los paquetes.</td></tr>`;
+  }
+}
+
+function openAdminPackageModal(pkgId = null) {
+  showInlineBanner('apStatusBanner', '');
+  const p = pkgId ? adminPackagesMap[pkgId] : null;
+  document.getElementById('apModalTitle').innerText = p ? `Editar Paquete #${p.id}` : 'Nuevo Paquete Turístico';
+  document.getElementById('apId').value = p ? String(p.id) : '';
+  document.getElementById('apName').value = p ? (p.name || '') : '';
+  document.getElementById('apCategory').value = p ? (p.category || 'aventura') : 'aventura';
+  document.getElementById('apDuration').value = p ? (p.duration || '') : 'Full Day (8 hrs)';
+  document.getElementById('apPrice').value = p ? (p.price_pen || p.price || '') : '';
+  document.getElementById('apCapacity').value = p ? (p.max_capacity || 20) : 20;
+  document.getElementById('apImageUrl').value = p ? (p.image_url || '') : 'frontend/images/hero-huacachina.jpg';
+  document.getElementById('apDescription').value = p ? (p.description || '') : '';
+  document.getElementById('apHighlights').value = p && Array.isArray(p.highlights) ? p.highlights.join('\n') : '';
+  document.getElementById('apIsActive').checked = p ? Boolean(p.is_active) : true;
+
+  document.getElementById('adminPackageModal')?.classList.add('show');
+}
+
+function closeAdminPackageModal() {
+  document.getElementById('adminPackageModal')?.classList.remove('show');
+}
+
+async function handleAdminPackageSubmit(e) {
+  e.preventDefault();
+  showInlineBanner('apStatusBanner', '');
+  const pkgId = document.getElementById('apId').value.trim();
+  const btn = document.getElementById('btnSaveAdminPackage');
+  if (btn) { btn.disabled = true; btn.innerText = 'Guardando...'; }
+
+  const payload = {
+    name: document.getElementById('apName').value.trim(),
+    category: document.getElementById('apCategory').value,
+    duration: document.getElementById('apDuration').value.trim(),
+    price: Number(document.getElementById('apPrice').value),
+    max_capacity: parseInt(document.getElementById('apCapacity').value, 10) || 20,
+    image_url: document.getElementById('apImageUrl').value.trim(),
+    description: document.getElementById('apDescription').value.trim(),
+    highlights: document.getElementById('apHighlights').value,
+    is_active: document.getElementById('apIsActive').checked
+  };
+
+  try {
+    const endpoint = pkgId ? `/admin/packages/${pkgId}` : '/admin/packages';
+    const method = pkgId ? 'PUT' : 'POST';
+    const res = await apiFetch(endpoint, { method, body: JSON.stringify(payload) });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo guardar el paquete');
+
+    closeAdminPackageModal();
+    await loadAdminPackages();
+    await loadLivePackages();
+    renderHomePackages('all');
+    showInlineBanner('adminPackagesStatus', data.message || 'Paquete guardado correctamente.', 'success');
+  } catch (err) {
+    showInlineBanner('apStatusBanner', err.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = 'Guardar Cambios'; }
+  }
+}
+
+async function toggleAdminPackageActive(pkgId, active) {
+  showInlineBanner('adminPackagesStatus', '');
+  try {
+    const res = await apiFetch(`/admin/packages/${pkgId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ is_active: Boolean(active) })
+    });
+    if (!res.ok) throw new Error('No se pudo cambiar la visibilidad');
+    await loadAdminPackages();
+    await loadLivePackages();
+    renderHomePackages('all');
+    showInlineBanner('adminPackagesStatus', `Paquete ${active ? 'publicado' : 'ocultado'} en la página pública.`, 'success');
+  } catch (err) {
+    showInlineBanner('adminPackagesStatus', err.message, 'error');
+  }
+}
+
+async function deleteAdminPackage(pkgId) {
+  showInlineBanner('adminPackagesStatus', '');
+  try {
+    const res = await apiFetch(`/admin/packages/${pkgId}`, { method: 'DELETE' });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo eliminar el paquete');
+    await loadAdminPackages();
+    await loadLivePackages();
+    renderHomePackages('all');
+    showInlineBanner('adminPackagesStatus', data.message || 'Paquete actualizado.', 'success');
+  } catch (err) {
+    showInlineBanner('adminPackagesStatus', err.message, 'error');
+  }
+}
+
+async function loadAdminDestinations() {
+  const tbody = document.getElementById('adminDestinationsTable');
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 24px;">Cargando destinos...</td></tr>`;
+  try {
+    const res = await apiFetch('/admin/destinations', { method: 'GET' });
+    if (!res.ok) throw new Error('Sin permisos');
+    const list = (await parseResponseJson(res)).data || [];
+    adminDestinationsMap = {};
+    list.forEach(d => { adminDestinationsMap[d.id] = d; });
+
+    tbody.innerHTML = list.map(d => `
+      <tr>
+        <td>
+          <div style="font-weight: 700;">${escapeHtml(d.name)}</div>
+          <small style="color: var(--text-dim);">${escapeHtml((d.description || '').slice(0, 75))}...</small>
+        </td>
+        <td><span class="badge badge-primary">${escapeHtml(d.tag)}</span></td>
+        <td>${escapeHtml(d.filter_key)}</td>
+        <td><span class="badge ${d.is_active ? 'badge-teal' : 'badge-gold'}">${d.is_active ? 'Visible' : 'Oculto'}</span></td>
+        <td style="text-align: right;">
+          <div class="booking-actions-row">
+            <button type="button" class="btn-booking-edit" onclick="openAdminDestinationModal(${Number(d.id)})">Editar</button>
+            <button type="button" class="btn-booking-edit" onclick="toggleAdminDestinationActive(${Number(d.id)}, ${d.is_active ? 'false' : 'true'})">${d.is_active ? 'Ocultar' : 'Publicar'}</button>
+            <button type="button" class="btn-booking-delete" onclick="deleteAdminDestination(${Number(d.id)})">Eliminar</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch (_) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-dim);">No se pudieron cargar los destinos.</td></tr>`;
+  }
+}
+
+function openAdminDestinationModal(destId = null) {
+  showInlineBanner('adStatusBanner', '');
+  const d = destId ? adminDestinationsMap[destId] : null;
+  document.getElementById('adModalTitle').innerText = d ? `Editar Destino` : 'Nuevo Destino Turístico';
+  document.getElementById('adId').value = d ? String(d.id) : '';
+  document.getElementById('adName').value = d ? (d.name || '') : '';
+  document.getElementById('adTag').value = d ? (d.tag || '') : 'Ica · Perú';
+  document.getElementById('adFilterKey').value = d ? (d.filter_key || 'all') : 'all';
+  document.getElementById('adImageUrl').value = d ? (d.image_url || '') : 'frontend/images/paracas-playa-roja.jpg';
+  document.getElementById('adDescription').value = d ? (d.description || '') : '';
+  document.getElementById('adIsActive').checked = d ? Boolean(d.is_active) : true;
+  document.getElementById('adminDestinationModal')?.classList.add('show');
+}
+
+function closeAdminDestinationModal() {
+  document.getElementById('adminDestinationModal')?.classList.remove('show');
+}
+
+async function handleAdminDestinationSubmit(e) {
+  e.preventDefault();
+  showInlineBanner('adStatusBanner', '');
+  const destId = document.getElementById('adId').value.trim();
+  const btn = document.getElementById('btnSaveAdminDestination');
+  if (btn) { btn.disabled = true; btn.innerText = 'Guardando...'; }
+
+  const payload = {
+    name: document.getElementById('adName').value.trim(),
+    tag: document.getElementById('adTag').value.trim(),
+    filter_key: document.getElementById('adFilterKey').value,
+    image_url: document.getElementById('adImageUrl').value.trim(),
+    description: document.getElementById('adDescription').value.trim(),
+    is_active: document.getElementById('adIsActive').checked
+  };
+
+  try {
+    const endpoint = destId ? `/admin/destinations/${destId}` : '/admin/destinations';
+    const method = destId ? 'PUT' : 'POST';
+    const res = await apiFetch(endpoint, { method, body: JSON.stringify(payload) });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo guardar el destino');
+
+    closeAdminDestinationModal();
+    await loadAdminDestinations();
+    await loadLiveDestinations();
+    showInlineBanner('adminDestinationsStatus', data.message || 'Destino guardado correctamente.', 'success');
+  } catch (err) {
+    showInlineBanner('adStatusBanner', err.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = 'Guardar Cambios'; }
+  }
+}
+
+async function toggleAdminDestinationActive(destId, active) {
+  showInlineBanner('adminDestinationsStatus', '');
+  try {
+    const res = await apiFetch(`/admin/destinations/${destId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ is_active: Boolean(active) })
+    });
+    if (!res.ok) throw new Error('No se pudo cambiar la visibilidad');
+    await loadAdminDestinations();
+    await loadLiveDestinations();
+    showInlineBanner('adminDestinationsStatus', `Destino ${active ? 'publicado' : 'ocultado'} en la página principal.`, 'success');
+  } catch (err) {
+    showInlineBanner('adminDestinationsStatus', err.message, 'error');
+  }
+}
+
+async function deleteAdminDestination(destId) {
+  showInlineBanner('adminDestinationsStatus', '');
+  try {
+    const res = await apiFetch(`/admin/destinations/${destId}`, { method: 'DELETE' });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo eliminar el destino');
+    await loadAdminDestinations();
+    await loadLiveDestinations();
+    showInlineBanner('adminDestinationsStatus', data.message || 'Destino eliminado.', 'success');
+  } catch (err) {
+    showInlineBanner('adminDestinationsStatus', err.message, 'error');
+  }
+}
+
+async function populateAdminProfile() {
+  try {
+    const res = await apiFetch('/auth/profile', { method: 'GET' });
+    if (res.ok) {
+      const u = (await parseResponseJson(res)).data;
+      if (u) setCurrentUser(u, getAuthToken());
+    }
+  } catch (_) {}
+
+  const user = getCurrentUser();
+  if (!user) return;
+  pendingAvatarDataUrl = null;
+  renderUserAvatar(user.avatar_url, user.name || 'A');
+  applyUserTheme(user.theme_preference || localStorage.getItem('buganvilla_theme') || 'light');
+
+  const n = document.getElementById('apProfName');
+  const p = document.getElementById('apProfPhone');
+  const dt = document.getElementById('apProfDocType');
+  const dn = document.getElementById('apProfDocNumber');
+  const em = document.getElementById('aSecEmail');
+  const ll = document.getElementById('admLastLoginText');
+
+  if (n) n.value = user.name || '';
+  if (p) p.value = user.phone || '';
+  if (dt) dt.value = user.document_type || 'DNI';
+  if (dn) dn.value = user.document_number || '';
+  if (em) em.value = user.email || '';
+  if (ll) ll.innerText = user.last_login_at ? `${formatLimaDateTime(user.last_login_at)} (Lima)` : formatLimaDateTimeNow();
+}
+
+async function handleSaveAdminProfile(e) {
+  e.preventDefault();
+  showInlineBanner('adminProfileStatus', '');
+  const payload = {
+    name: document.getElementById('apProfName')?.value.trim(),
+    phone: document.getElementById('apProfPhone')?.value.trim(),
+    document_type: document.getElementById('apProfDocType')?.value || 'DNI',
+    document_number: document.getElementById('apProfDocNumber')?.value.trim() || '',
+    theme_preference: selectedThemePreference
+  };
+  if (pendingAvatarDataUrl !== null) payload.avatar_url = pendingAvatarDataUrl;
+
+  try {
+    const res = await apiFetch('/auth/profile', { method: 'PUT', body: JSON.stringify(payload) });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el perfil');
+    const updatedUser = data.data;
+    pendingAvatarDataUrl = null;
+    setCurrentUser(updatedUser, getAuthToken());
+    const nameEl = document.getElementById('aSideName');
+    if (nameEl) nameEl.innerText = updatedUser.name || 'Administración';
+    renderUserAvatar(updatedUser.avatar_url, updatedUser.name);
+    applyUserTheme(updatedUser.theme_preference);
+    showInlineBanner('adminProfileStatus', 'Perfil administrativo actualizado correctamente.', 'success');
+  } catch (err) {
+    showInlineBanner('adminProfileStatus', err.message, 'error');
+  }
+}
+
+async function handleUpdateAdminCredentials(e) {
+  e.preventDefault();
+  showInlineBanner('adminCredStatus', '');
+  const newEmail = document.getElementById('aSecEmail')?.value.trim();
+  const currentPassword = document.getElementById('aSecCurrentPass')?.value || '';
+  const newPassword = document.getElementById('aSecNewPass')?.value || '';
+  const confirmPassword = document.getElementById('aSecConfirmPass')?.value || '';
+
+  if (newPassword && newPassword !== confirmPassword) {
+    showInlineBanner('adminCredStatus', 'La nueva contraseña y su confirmación no coinciden.', 'error');
+    return;
+  }
+
+  try {
+    const res = await apiFetch('/auth/security-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        new_email: newEmail,
+        current_password: currentPassword,
+        new_password: newPassword
+      })
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo solicitar el cambio');
+
+    if (data.requires_otp) {
+      const payload = data.data || data;
+      pendingCredChangeChallengeToken = payload.challenge_token;
+      openOtpModal(payload.email || getCurrentUser()?.email, 'cred_change', payload.simulated_code || null);
+      return;
+    }
+
+    const updatedUser = data.data;
+    setCurrentUser(updatedUser, getAuthToken());
+    showInlineBanner('adminCredStatus', 'Credenciales actualizadas correctamente.', 'success');
+  } catch (err) {
+    showInlineBanner('adminCredStatus', err.message, 'error');
+  }
+}
+
+function toggleNewAdminBox() {
+  const box = document.getElementById('newAdminCollapseBox');
+  const chev = document.getElementById('newAdminChevron');
+  if (!box) return;
+  const isOpen = box.style.display === 'block';
+  box.style.display = isOpen ? 'none' : 'block';
+  if (chev) chev.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+}
+
+async function handleCreateNewAdmin(e) {
+  e.preventDefault();
+  showInlineBanner('newAdminStatusBanner', '');
+  const btn = document.getElementById('btnCreateNewAdmin');
+  if (btn) { btn.disabled = true; btn.innerText = 'Creando...'; }
+
+  const payload = {
+    name: document.getElementById('newAdmName')?.value.trim(),
+    email: document.getElementById('newAdmEmail')?.value.trim(),
+    phone: document.getElementById('newAdmPhone')?.value.trim() || '',
+    password: document.getElementById('newAdmPass')?.value || ''
+  };
+
+  try {
+    const res = await apiFetch('/admin/admins', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo crear el perfil de administrador');
+    e.target.reset();
+    showInlineBanner('newAdminStatusBanner', data.message || 'Nuevo administrador agregado correctamente.', 'success');
+    loadAdminOverview();
+  } catch (err) {
+    showInlineBanner('newAdminStatusBanner', err.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = 'Agregar Administrador'; }
+  }
+}
+
+async function logoutAllDevices() {
+  try {
+    await apiFetch('/auth/logout-all', { method: 'POST', skipAuthRedirect: true });
+  } catch (_) {}
+  stopIdleMonitor();
+  setCurrentUser(null);
+  navigate('login');
+}
+
+async function loadAdminUsersAndMessages() {
+  const tbody = document.getElementById('adminUsersTable');
+  const msgBox = document.getElementById('adminMessagesList');
+  const me = getCurrentUser();
+
+  if (tbody) {
+    try {
+      const res = await apiFetch('/admin/users', { method: 'GET' });
+      const users = res.ok ? ((await parseResponseJson(res)).data || []) : [];
+      tbody.innerHTML = users.map(u => {
+        const isSelf = me && Number(me.id) === Number(u.id);
+        const dateStr = formatLimaDate(u.created_at);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.name)}</strong></td>
+            <td>${escapeHtml(u.email)}</td>
+            <td>${escapeHtml(u.phone || '--')}</td>
+            <td>
+              <span class="badge ${u.role === 'admin' ? 'badge-primary' : 'badge-teal'}">${u.role === 'admin' ? 'Administrador' : 'Cliente'}</span>
+            </td>
+            <td>
+              <button type="button" class="${u.is_active ? 'btn-booking-edit' : 'btn-booking-delete'}" ${isSelf ? 'disabled' : ''} onclick="handleAdminUserUpdate(${Number(u.id)}, { is_active: ${u.is_active ? 'false' : 'true'} })">
+                ${u.is_active ? 'Activa' : 'Suspendida'}
+              </button>
+            </td>
+            <td>${escapeHtml(dateStr)}</td>
+          </tr>
+        `;
+      }).join('');
+    } catch (_) {}
+  }
+
+  if (msgBox) {
+    try {
+      const mRes = await apiFetch('/admin/messages', { method: 'GET' });
+      const msgs = mRes.ok ? ((await parseResponseJson(mRes)).data || []) : [];
+      if (!msgs.length) {
+        msgBox.innerHTML = `<p style="color: var(--text-dim); font-size: 0.9rem;">No hay mensajes recibidos todavía.</p>`;
+      } else {
+        msgBox.innerHTML = msgs.map(m => `
+          <div class="admin-msg-card">
+            <div>
+              <div style="font-weight: 700; margin-bottom: 2px;">${escapeHtml(m.name)} · <span style="color: var(--primary);">${escapeHtml(m.email)}</span></div>
+              <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px;">Tel: ${escapeHtml(m.phone || '--')} · ${escapeHtml(formatLimaDate(m.created_at))}</div>
+              <p style="font-size: 0.88rem; margin: 0;">${escapeHtml(m.message)}</p>
+            </div>
+            <div>
+              ${m.status === 'atendido'
+                ? `<span class="badge badge-teal">Atendido</span>`
+                : `<button type="button" class="btn-booking-edit" onclick="markAdminMessageAttended(${Number(m.id)})">Marcar Atendido</button>`}
+            </div>
+          </div>
+        `).join('');
+      }
+    } catch (_) {}
+  }
+}
+
+async function handleAdminUserUpdate(userId, patchObj) {
+  showInlineBanner('adminUsersStatus', '');
+  try {
+    const res = await apiFetch(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patchObj)
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el usuario');
+    showInlineBanner('adminUsersStatus', data.message || 'Usuario actualizado.', 'success');
+    loadAdminUsersAndMessages();
+  } catch (err) {
+    showInlineBanner('adminUsersStatus', err.message, 'error');
+    loadAdminUsersAndMessages();
+  }
+}
+
+async function markAdminMessageAttended(msgId) {
+  try {
+    await apiFetch(`/admin/messages/${msgId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'atendido' })
+    });
+    loadAdminUsersAndMessages();
+    loadAdminOverview();
+  } catch (_) {}
 }
 
 /* ==========================================================================
@@ -1835,6 +3146,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initStatCounters();
   initScrollProgress();
   initScrollReveal();
+  initHeroCarousel();
   initQuotesCarousel();
 
   // Verify active backend session & start role-based idle timer if logged in
@@ -1852,7 +3164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  await loadLivePackages();
+  await Promise.all([loadLivePackages(), loadLiveDestinations()]);
 
   const hash = window.location.hash.replace('#', '') || 'home';
   navigate(hash);

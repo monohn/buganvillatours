@@ -22,11 +22,13 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: IDLE_TIMEOUT_ADMIN_MINUTES
-        value: "10"
+        value: "15"
       - key: IDLE_TIMEOUT_OPERATOR_MINUTES
-        value: "10"
+        value: "15"
       - key: IDLE_TIMEOUT_CLIENT_MINUTES
         value: "15"
+      - key: ADMIN_SIMULATED_2FA
+        value: "true"
       - key: EMAIL_PROVIDER
         value: "resend"
       - key: EMAIL_FROM

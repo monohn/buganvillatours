@@ -45,9 +45,9 @@ def process_payment():
     method = data.get("method", "").strip().lower()
 
     if not ref_code:
-        return jsonify({"success": False, "error": "Debe especificar el código de reserva (reference_code)."}), 400
+        return jsonify({"success": False, "error": "Falta el código de reserva."}), 400
     if not method:
-        return jsonify({"success": False, "error": "Debe seleccionar un método de pago ('yape', 'plin', 'tarjeta', 'paypal', 'transferencia')."}), 400
+        return jsonify({"success": False, "error": "Selecciona un método de pago válido."}), 400
 
     booking = Booking.query.filter_by(reference_code=ref_code).first()
     if not booking:
@@ -89,7 +89,7 @@ def get_voucher(reference_code):
     if not _authorize_booking_payment(booking):
         return jsonify({
             "success": False,
-            "error": "Acceso denegado al voucher. Inicia sesión o incluye el token de acceso de tu reserva."
+            "error": "Inicia sesión para consultar tu comprobante."
         }), 403
 
     payment = Payment.query.filter_by(booking_id=booking.id, status="completado").first()

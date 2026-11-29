@@ -175,7 +175,7 @@ def verify_2fa():
     code = data.get("code", "").strip()
 
     if not challenge_token or not code:
-        return jsonify({"success": False, "error": "Falta el token de desafío o código 2FA."}), 400
+        return jsonify({"success": False, "error": "Ingresa el código de seguridad de 6 dígitos."}), 400
 
     try:
         res = AuthService.verify_2fa(challenge_token, code)
@@ -190,7 +190,7 @@ def verify_2fa():
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 401
     except Exception:
-        return jsonify({"success": False, "error": "Error al validar código 2FA."}), 500
+        return jsonify({"success": False, "error": "No pudimos validar el código de verificación. Inténtalo nuevamente."}), 500
 
 
 @auth_bp.route("/logout", methods=["POST"])
@@ -257,34 +257,99 @@ def update_profile():
         return jsonify({"success": False, "error": "Error al actualizar perfil."}), 500
 
 
+@auth_bp.route("/forgot-password", methods=["POST"])
+@rate_limit(max_requests=5, window_seconds=300)
+def forgot_password():
+    data = request.get_json() or {}
+    if not check_honeypot(data):
+        return jsonify({"success": False, "error": "Solicitud rechazada."}), 400
+    if not verify_captcha_if_configured(data):
+        return jsonify({"success": False, "error": "Verificación de seguridad fallida."}), 400
+
+    # Derive safe public origin (mitigates Host header injection)
+    origin = (request.headers.get("Origin") or "").strip().rstrip("/")
+    if origin and origin in Config.CORS_ORIGINS and origin != "null":
+        base_url = origin
+    else:
+        base_url = request.url_root.rstrip("/")
+
+    res = AuthService.request_password_reset(data.get("email", ""), base_url)
+    return jsonify(res), 200
+
+
+@auth_bp.route("/reset-password", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=300)
+def reset_password():
+    data = request.get_json() or {}
+    try:
+        res = AuthService.reset_password(
+            raw_token=data.get("token", ""),
+            new_password=data.get("new_password", "")
+        )
+        return jsonify(res), 200
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception:
+        return jsonify({"success": False, "error": "Error al restablecer la contraseña."}), 500
+
+
 @auth_bp.route("/security-settings", methods=["PUT"])
 @token_required
 def update_security_settings():
     data = request.get_json() or {}
     try:
         user_id = int(g.current_user.get("user_id") or g.current_user["sub"])
-        updated = AuthService.update_security_settings(
+        res = AuthService.update_security_settings(
             user_id,
             data,
             current_jti=g.current_user.get("jti")
         )
-        user_obj = updated.get("user") if isinstance(updated, dict) and "user" in updated else updated
-        resp_payload = {
+        if isinstance(res, dict) and res.get("requires_otp"):
+            return jsonify({
+                "success": True,
+                "requires_otp": True,
+                "message": res["message"],
+                "data": res
+            }), 200
+
+        user_obj = res.get("user") if isinstance(res, dict) and "user" in res else res
+        return jsonify({
             "success": True,
             "message": "Configuración actualizada correctamente.",
             "data": user_obj
-        }
-        if isinstance(updated, dict) and updated.get("token"):
-            resp_payload["token"] = updated["token"]
-            resp_payload["idle_timeout_minutes"] = updated.get("idle_timeout_minutes")
-        resp = jsonify(resp_payload)
-        if isinstance(updated, dict) and updated.get("token"):
-            _attach_session_cookies(resp, updated["token"])
-        return resp, 200
+        }), 200
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 400
     except Exception:
         return jsonify({"success": False, "error": "Error al actualizar seguridad."}), 500
+
+
+@auth_bp.route("/confirm-credential-change", methods=["POST"])
+@token_required
+@rate_limit(max_requests=10, window_seconds=60)
+def confirm_credential_change():
+    data = request.get_json() or {}
+    try:
+        user_id = int(g.current_user.get("user_id") or g.current_user["sub"])
+        res = AuthService.confirm_credential_change(
+            user_id=user_id,
+            challenge_token=data.get("challenge_token", ""),
+            code=data.get("code", ""),
+            current_jti=g.current_user.get("jti")
+        )
+        resp = jsonify({
+            "success": True,
+            "message": res["message"],
+            "data": res["user"],
+            "token": res["token"],
+            "idle_timeout_minutes": res["idle_timeout_minutes"]
+        })
+        _attach_session_cookies(resp, res["token"])
+        return resp, 200
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception:
+        return jsonify({"success": False, "error": "Error al confirmar el cambio de credenciales."}), 500
 
 
 @auth_bp.route("/security-activity", methods=["GET"])

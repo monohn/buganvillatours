@@ -7,6 +7,8 @@ from backend.models import db, Booking, Payment
 from backend.config import Config
 from backend.services.booking_service import BookingService
 from backend.services.currency_service import CurrencyService
+from backend.services.email_service import EmailService
+from backend.time_utils import now_lima, format_lima_datetime
 
 class PaymentService:
     @staticmethod
@@ -54,7 +56,7 @@ class PaymentService:
                 "yape_number": Config.YAPE_NUMBER,
                 "verification_status": "APPROVED",
                 "currency": currency,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": now_lima().isoformat()
             }
 
         # 2. PLIN (Interbank, BBVA, Scotiabank)
@@ -70,7 +72,7 @@ class PaymentService:
                 "phone_number": Config.WHATSAPP_DISPLAY,
                 "status": "APPROVED",
                 "currency": currency,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": now_lima().isoformat()
             }
 
         # 3. TARJETA CRÉDITO / DÉBITO (Visa, Mastercard, Amex)
@@ -90,7 +92,7 @@ class PaymentService:
                 "authorization_code": approval_code,
                 "secure_3d": True,
                 "currency": currency,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": now_lima().isoformat()
             }
 
         # 4. PAYPAL (Global / USD / EUR)
@@ -104,7 +106,7 @@ class PaymentService:
                 "payer_email": booking.titular_email,
                 "status": "COMPLETED",
                 "currency": currency,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": now_lima().isoformat()
             }
 
         # 5. TRANSFERENCIA BANCARIA BCP
@@ -117,7 +119,7 @@ class PaymentService:
                 "cci": Config.BCP_CCI,
                 "status": "APPROVED",
                 "currency": currency,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": now_lima().isoformat()
             }
 
         payment = Payment(
@@ -136,7 +138,25 @@ class PaymentService:
         booking.status = "confirmada"
         db.session.commit()
 
-        return PaymentService.generate_voucher_response(booking, payment)
+        result = PaymentService.generate_voucher_response(booking, payment)
+        voucher_obj = result.get("voucher", {})
+
+        recipients = []
+        if booking.titular_email:
+            recipients.append(booking.titular_email.strip().lower())
+        if booking.user and booking.user.email:
+            acct_email = booking.user.email.strip().lower()
+            if acct_email not in recipients:
+                recipients.append(acct_email)
+
+        emailed = False
+        for rcpt in recipients:
+            if EmailService.send_voucher_email(rcpt, voucher_obj):
+                emailed = True
+
+        result["receipt_emailed"] = emailed
+        result["receipt_email_target"] = recipients[0] if recipients else ""
+        return result
 
     @staticmethod
     def generate_voucher_response(booking: Booking, payment: Payment) -> dict:
@@ -151,7 +171,7 @@ class PaymentService:
             "voucher": {
                 "reference_code": booking.reference_code,
                 "status": booking.status,
-                "issue_date": datetime.utcnow().strftime("%d/%m/%Y %H:%M"),
+                "issue_date": format_lima_datetime(payment.created_at or now_lima()),
                 "tour": {
                     "id": pkg.id if pkg else None,
                     "name": pkg.name if pkg else "Tour Buganvilla",

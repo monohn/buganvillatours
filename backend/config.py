@@ -35,10 +35,15 @@ class Config:
 
     # Role-based idle session timeouts (minutes)
     ROLE_IDLE_TIMEOUT_MINUTES = {
-        "admin": int(os.environ.get("IDLE_TIMEOUT_ADMIN_MINUTES", 10)),
-        "operador": int(os.environ.get("IDLE_TIMEOUT_OPERATOR_MINUTES", 10)),
+        "admin": int(os.environ.get("IDLE_TIMEOUT_ADMIN_MINUTES", 15)),
+        "operador": int(os.environ.get("IDLE_TIMEOUT_OPERATOR_MINUTES", 15)),
         "cliente": int(os.environ.get("IDLE_TIMEOUT_CLIENT_MINUTES", 15)),
     }
+
+    # Initial Admin Bootstrap Account (override via environment variables in production)
+    ADMIN_NAME = os.environ.get("ADMIN_NAME", "Administrador Buganvilla")
+    ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@buganvillatours.com.pe").strip().lower()
+    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin2026")
 
     # Verification & Brute-Force Protection
     OTP_EXPIRATION_MINUTES = int(os.environ.get("OTP_EXPIRATION_MINUTES", 10))
@@ -47,6 +52,8 @@ class Config:
     MAX_LOGIN_ATTEMPTS = int(os.environ.get("MAX_LOGIN_ATTEMPTS", 5))
     ACCOUNT_LOCKOUT_MINUTES = int(os.environ.get("ACCOUNT_LOCKOUT_MINUTES", 15))
     REQUIRE_2FA_ADMIN = os.environ.get("REQUIRE_2FA_ADMIN", "true").lower() == "true"
+    # Simulated 2FA for admin until a corporate inbox is connected (clients always use real email verification)
+    ADMIN_SIMULATED_2FA = os.environ.get("ADMIN_SIMULATED_2FA", "true").lower() == "true"
 
     # Email Delivery Config (Resend, Brevo or SMTP)
     EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "auto").lower()

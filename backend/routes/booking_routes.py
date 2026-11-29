@@ -97,6 +97,77 @@ def my_bookings():
     }), 200
 
 
+@booking_bp.route("/<string:reference_code>", methods=["PUT"])
+@rate_limit(max_requests=25, window_seconds=60)
+@token_required
+def update_booking(reference_code):
+    data = request.get_json() or {}
+    uid = int(g.current_user.get("user_id") or g.current_user["sub"])
+    email = g.current_user.get("email", "")
+    role = g.current_user.get("role", "cliente")
+    try:
+        updated = BookingService.update_booking(reference_code, data, uid, email, role)
+        return jsonify({
+            "success": True,
+            "message": "Reserva actualizada correctamente.",
+            "data": updated
+        }), 200
+    except LookupError as e:
+        return jsonify({"success": False, "error": str(e)}), 404
+    except PermissionError as e:
+        return jsonify({"success": False, "error": str(e)}), 403
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception:
+        return jsonify({"success": False, "error": "Error al actualizar la reserva."}), 500
+
+
+@booking_bp.route("/<string:reference_code>/cancel", methods=["POST"])
+@rate_limit(max_requests=25, window_seconds=60)
+@token_required
+def cancel_booking(reference_code):
+    uid = int(g.current_user.get("user_id") or g.current_user["sub"])
+    email = g.current_user.get("email", "")
+    role = g.current_user.get("role", "cliente")
+    try:
+        updated = BookingService.cancel_booking(reference_code, uid, email, role)
+        return jsonify({
+            "success": True,
+            "message": "Reserva cancelada correctamente.",
+            "data": updated
+        }), 200
+    except LookupError as e:
+        return jsonify({"success": False, "error": str(e)}), 404
+    except PermissionError as e:
+        return jsonify({"success": False, "error": str(e)}), 403
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception:
+        return jsonify({"success": False, "error": "No se pudo cancelar la reserva."}), 500
+
+
+@booking_bp.route("/<string:reference_code>", methods=["DELETE"])
+@rate_limit(max_requests=25, window_seconds=60)
+@token_required
+def delete_booking(reference_code):
+    uid = int(g.current_user.get("user_id") or g.current_user["sub"])
+    email = g.current_user.get("email", "")
+    role = g.current_user.get("role", "cliente")
+    try:
+        res = BookingService.delete_booking(reference_code, uid, email, role)
+        return jsonify({
+            "success": True,
+            "message": "Reserva eliminada de tu historial.",
+            "data": res
+        }), 200
+    except LookupError as e:
+        return jsonify({"success": False, "error": str(e)}), 404
+    except PermissionError as e:
+        return jsonify({"success": False, "error": str(e)}), 403
+    except Exception:
+        return jsonify({"success": False, "error": "Error al eliminar la reserva."}), 500
+
+
 @booking_bp.route("/<string:reference_code>/whatsapp", methods=["GET"])
 @token_optional
 def get_whatsapp_url(reference_code):
