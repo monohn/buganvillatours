@@ -3803,4 +3803,49 @@ body.theme-dark .adm-status-chip:hover {
   border-color: var(--accent-gold);
 }
 
+/* ==========================================================================
+   PASSWORD VISIBILITY ICON TOGGLE
+   ========================================================================== */
+.password-input-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.password-input-wrap .form-input {
+  padding-right: 44px !important;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+body.theme-dark .password-toggle-btn {
+  color: #9F8FB8;
+}
+
+body.theme-dark .password-toggle-btn:hover {
+  color: var(--accent-gold);
+  background: rgba(157, 78, 221, 0.22);
+}
+
 

@@ -1,4 +1,5 @@
 import json
+from sqlalchemy import text
 from backend.models import db, TourPackage
 from backend.services.currency_service import CurrencyService
 
@@ -242,4 +243,12 @@ class TourService:
                     is_active=True
                 )
                 db.session.add(pkg)
+            db.session.commit()
+
+        # In PostgreSQL (Supabase), explicit seed IDs don't advance the SERIAL sequence automatically
+        if db.engine.dialect.name == "postgresql":
+            db.session.execute(text(
+                "SELECT setval(pg_get_serial_sequence('tour_packages', 'id'), "
+                "COALESCE((SELECT MAX(id) FROM tour_packages), 1), true)"
+            ))
             db.session.commit()
