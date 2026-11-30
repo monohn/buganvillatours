@@ -103,6 +103,8 @@ function formatMoney(amountInPen, code = null) {
 
 function toggleCurrencyDropdown(e) {
   if (e) e.stopPropagation();
+  const langDrop = document.getElementById('langDropdown');
+  if (langDrop) langDrop.classList.remove('show');
   const dropdown = document.getElementById('currencyDropdown');
   if (dropdown) dropdown.classList.toggle('show');
 }
@@ -142,6 +144,8 @@ function setCurrency(code, e) {
 window.addEventListener('click', () => {
   const dropdown = document.getElementById('currencyDropdown');
   if (dropdown) dropdown.classList.remove('show');
+  const langDrop = document.getElementById('langDropdown');
+  if (langDrop) langDrop.classList.remove('show');
 });
 
 /* ==========================================================================
@@ -1113,10 +1117,14 @@ function renderHomePackages(filterKey = 'all') {
     return;
   }
 
-  container.innerHTML = filtered.map(pkg => {
+  container.innerHTML = filtered.map(rawPkg => {
+    const pkg = typeof translatePackageData === 'function' ? translatePackageData(rawPkg) : rawPkg;
     const formattedPrice = formatMoney(pkg.price);
     const curCode = currentCurrency;
     const isSaved = wishlist.includes(pkg.id);
+    const trDaily = typeof t === 'function' ? t('Salidas Diarias') : 'Salidas Diarias';
+    const trRate = typeof t === 'function' ? t('Tarifa por persona') : 'Tarifa por persona';
+    const trBook = typeof t === 'function' ? t('Reservar') : 'Reservar';
 
     return `
       <div class="pkg-card reveal-up">
@@ -1131,7 +1139,7 @@ function renderHomePackages(filterKey = 'all') {
           <div class="pkg-meta-row">
             <span>${escapeHtml(pkg.duration)}</span>
             <span>•</span>
-            <span style="color: var(--accent-teal); font-weight: 600;">Salidas Diarias</span>
+            <span style="color: var(--accent-teal); font-weight: 600;">${escapeHtml(trDaily)}</span>
           </div>
           <h3 class="pkg-title">${escapeHtml(pkg.name)}</h3>
           <p class="pkg-desc">${escapeHtml(pkg.description)}</p>
@@ -1147,13 +1155,13 @@ function renderHomePackages(filterKey = 'all') {
 
           <div class="pkg-footer-row">
             <div class="pkg-price-box">
-              <span class="pkg-price-label">Tarifa por persona</span>
+              <span class="pkg-price-label">${escapeHtml(trRate)}</span>
               <div class="pkg-price-soles">
                 ${escapeHtml(formattedPrice)} <span>${escapeHtml(curCode)}</span>
               </div>
             </div>
             <button class="btn btn-primary btn-sm btn-glow" onclick="startBookingFlow(${Number(pkg.id)})">
-              Reservar
+              ${escapeHtml(trBook)}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.71 12l-8.86-7.85-1.42 1.42L16.86 11H5v2z"/></svg>
             </button>
           </div>
@@ -1498,8 +1506,9 @@ function renderQuote(index) {
   const dotsContainer = document.getElementById('quoteDots');
   if (!quoteTextEl || !quoteAuthorEl || !quoteTagEl) return;
 
-  activeQuoteIndex = (index + TESTIMONIAL_QUOTES.length) % TESTIMONIAL_QUOTES.length;
-  const item = TESTIMONIAL_QUOTES[activeQuoteIndex];
+  const listSrc = typeof translateQuoteList === 'function' ? translateQuoteList(TESTIMONIAL_QUOTES) : TESTIMONIAL_QUOTES;
+  activeQuoteIndex = (index + listSrc.length) % listSrc.length;
+  const item = listSrc[activeQuoteIndex];
 
   quoteTextEl.style.opacity = '0';
   setTimeout(() => {
@@ -1987,25 +1996,26 @@ async function initClientDashboard() {
       const totalAmount = escapeHtml(b.total_formatted || formatMoney(b.total_amount_pen || b.total_amount || 0, b.currency));
       const refSafe = escapeHtml(b.reference_code);
 
+      const tr = (s) => (typeof t === 'function' ? t(s) : s);
       let actionsHtml = '';
       if (st === 'cancelada') {
         actionsHtml = `
           <button type="button" class="btn-booking-delete" onclick="openDeleteBookingModal('${refSafe}', 'delete')">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-            Eliminar
+            ${escapeHtml(tr('Eliminar'))}
           </button>
         `;
       } else if (st === 'completada') {
-        actionsHtml = `<span style="font-size: 0.78rem; color: var(--text-dim); font-weight: 600;">Finalizada</span>`;
+        actionsHtml = `<span style="font-size: 0.78rem; color: var(--text-dim); font-weight: 600;">${escapeHtml(tr('Finalizada'))}</span>`;
       } else {
         actionsHtml = `
           <button type="button" class="btn-booking-edit" onclick="openEditBookingModal('${refSafe}')">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
-            Editar
+            ${escapeHtml(tr('Editar'))}
           </button>
           <button type="button" class="btn-booking-delete" onclick="openDeleteBookingModal('${refSafe}', 'cancel')">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg>
-            Cancelar
+            ${escapeHtml(tr('Cancelar'))}
           </button>
         `;
       }
@@ -2015,9 +2025,9 @@ async function initClientDashboard() {
           <td><strong style="color: var(--primary);">${refSafe}</strong></td>
           <td>${pkgTitle}</td>
           <td>${escapeHtml(formatLimaDate(b.booking_date))}</td>
-          <td>${Number(b.travelers) || 1} Personas</td>
+          <td>${Number(b.travelers) || 1}</td>
           <td><strong>${totalAmount}</strong></td>
-          <td><span class="badge ${badgeCls}">${badgeText}</span></td>
+          <td><span class="badge ${badgeCls}">${escapeHtml(tr(badgeText))}</span></td>
           <td style="text-align: right;">
             <div class="booking-actions-row">
               ${actionsHtml}
@@ -2407,6 +2417,34 @@ async function loadPublicSiteContent() {
 /* ==========================================================================
    LIVE DESTINATIONS LOADER (CONTROLLED BY ADMIN DESTINATIONS TAB)
    ========================================================================== */
+let liveDestinations = [];
+
+function renderHomeDestinations() {
+  const grid = document.getElementById('homeDestinationsGrid');
+  if (!grid || !liveDestinations.length) return;
+  const ctaTxt = typeof t === 'function' ? t('Explorar paquetes →') : 'Explorar paquetes →';
+
+  grid.innerHTML = liveDestinations.map((rawDest, idx) => {
+    const d = typeof translateDestinationData === 'function' ? translateDestinationData(rawDest) : rawDest;
+    const delayCls = `delay-${(idx % 3) + 1}`;
+    const fk = escapeHtml(d.filter_key || 'all');
+    const imgSafe = escapeHtml(d.image_url || 'frontend/images/hero-huacachina.jpg');
+    return `
+      <div class="dest-card reveal-up is-visible ${delayCls}" onclick="selectDestinationAndFilter('${fk}')">
+        <div class="dest-card-bg" style="background-image: url('${imgSafe}');"></div>
+        <div class="dest-card-overlay">
+          <span class="dest-tag">${escapeHtml(d.tag || 'Ica · Perú')}</span>
+          <h3 class="dest-name">${escapeHtml(d.name)}</h3>
+          <p class="dest-desc">${escapeHtml(d.description)}</p>
+          <div class="dest-action-pill">
+            <span>${escapeHtml(ctaTxt)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 async function loadLiveDestinations() {
   const grid = document.getElementById('homeDestinationsGrid');
   if (!grid) return;
@@ -2416,25 +2454,8 @@ async function loadLiveDestinations() {
     const data = await res.json();
     const list = data.data || [];
     if (!list.length) return;
-
-    grid.innerHTML = list.map((d, idx) => {
-      const delayCls = `delay-${(idx % 3) + 1}`;
-      const fk = escapeHtml(d.filter_key || 'all');
-      const imgSafe = escapeHtml(d.image_url || 'frontend/images/hero-huacachina.jpg');
-      return `
-        <div class="dest-card reveal-up is-visible ${delayCls}" onclick="selectDestinationAndFilter('${fk}')">
-          <div class="dest-card-bg" style="background-image: url('${imgSafe}');"></div>
-          <div class="dest-card-overlay">
-            <span class="dest-tag">${escapeHtml(d.tag || 'Ica · Perú')}</span>
-            <h3 class="dest-name">${escapeHtml(d.name)}</h3>
-            <p class="dest-desc">${escapeHtml(d.description)}</p>
-            <div class="dest-action-pill">
-              <span>Explorar paquetes →</span>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
+    liveDestinations = list;
+    renderHomeDestinations();
   } catch (_) {}
 }
 
@@ -3203,6 +3224,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   await Promise.all([loadLivePackages(), loadLiveDestinations()]);
+  if (typeof applyPageTranslations === 'function') {
+    applyPageTranslations(localStorage.getItem('buganvilla_lang') || 'es');
+    renderHomePackages();
+    renderHomeDestinations();
+    renderQuote(activeQuoteIndex);
+  }
 
   const hash = window.location.hash.replace('#', '') || 'home';
   navigate(hash);

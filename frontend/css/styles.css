@@ -340,7 +340,8 @@
     .nav-right-actions {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     .currency-pill {
@@ -349,11 +350,18 @@
       gap: 6px;
       background: var(--bg-subtle);
       border: 1px solid var(--border-light);
-      padding: 6px 14px;
+      padding: 6px 12px;
       border-radius: var(--radius-pill);
       font-size: 0.82rem;
       font-weight: 700;
       color: var(--primary);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1180px) {
+      #langLabel, #curLabel {
+        display: none;
+      }
     }
 
     .mobile-nav-toggle {
@@ -650,7 +658,7 @@
     }
 
     body.theme-dark .hero-bg-overlay {
-      background: linear-gradient(135deg, rgba(0, 0, 0, 0.80) 0%, rgba(28, 7, 46, 0.68) 55%, rgba(65, 19, 102, 0.52) 100%);
+      background: rgba(14, 14, 18, 0.68);
     }
 
     .hero-content {
@@ -3383,25 +3391,25 @@
 }
 
 body.theme-dark .btn-booking-edit {
-  background: rgba(157, 78, 221, 0.22);
-  color: var(--accent-gold);
-  border-color: rgba(226, 194, 117, 0.36);
+  background: #232129;
+  color: #D6C3A5;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 body.theme-dark .btn-booking-edit:hover {
-  background: var(--primary);
+  background: #2E2A38;
   color: #FFFFFF;
-  border-color: var(--accent-gold);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 body.theme-dark .btn-booking-delete {
-  background: rgba(220, 38, 38, 0.14);
-  color: #FCA5A5;
-  border-color: rgba(248, 113, 113, 0.35);
+  background: #261B1D;
+  color: #E5989B;
+  border-color: rgba(229, 152, 155, 0.28);
 }
 body.theme-dark .btn-booking-delete:hover {
-  background: #DC2626;
+  background: #992B30;
   color: #FFFFFF;
-  border-color: #DC2626;
+  border-color: #992B30;
 }
 
 .voucher-email-pill {
@@ -3440,76 +3448,81 @@ body.theme-dark .btn-booking-delete:hover {
 }
 
 /* ==========================================================================
-   FULL PURE BLACK OLED THEME ("VISTA NEGRA") CON ESENCIA BUGANVILLA
+   MATTE NEUTRAL DARK THEME ("VISTA OSCURA SUAVE") CON ESENCIA BUGANVILLA
    ========================================================================== */
 body.theme-dark {
-  --bg-body: #000000;
-  --bg-surface: #07050A;
-  --bg-subtle: #0C0811;
-  --bg-elevated: #120D1A;
-  --sand-50: #050408;
-  --sand-100: #0A0710;
-  --sand-200: #171022;
-  --cream: #000000;
-  --text-main: #F8F5FC;
-  --text-muted: #C2B6D4;
-  --text-dim: #8D7DA6;
-  --border-light: rgba(157, 78, 221, 0.22);
-  --border-medium: rgba(226, 194, 117, 0.26);
-  --glass-bg: rgba(8, 6, 12, 0.92);
-  --glass-shadow: 0 20px 50px -12px rgba(75, 26, 115, 0.35);
-  --primary-soft: rgba(157, 78, 221, 0.2);
-  --accent-gold-soft: rgba(226, 194, 117, 0.14);
-  --accent-teal-soft: rgba(13, 130, 117, 0.2);
-  background-color: #000000;
-  color: #F8F5FC;
+  --bg-body: #111114;
+  --bg-surface: #18181C;
+  --bg-subtle: #1F1F25;
+  --bg-elevated: #25252C;
+  --sand-50: #16161A;
+  --sand-100: #1C1C21;
+  --sand-200: #26262E;
+  --cream: #111114;
+  --text-main: #ECECEF;
+  --text-muted: #A1A1AA;
+  --text-dim: #71717A;
+  --border-light: rgba(255, 255, 255, 0.08);
+  --border-medium: rgba(255, 255, 255, 0.14);
+  --glass-bg: rgba(24, 24, 28, 0.94);
+  --glass-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.55);
+  --primary-soft: rgba(158, 123, 181, 0.16);
+  --accent-gold-soft: rgba(212, 188, 139, 0.14);
+  --accent-teal-soft: rgba(45, 138, 128, 0.18);
+  background-color: #111114;
+  color: #ECECEF;
 }
 
 body.theme-dark .site-header {
-  background: rgba(0, 0, 0, 0.9);
-  border-bottom: 1px solid rgba(157, 78, 221, 0.28);
-  box-shadow: 0 6px 28px rgba(75, 26, 115, 0.22);
+  background: rgba(17, 17, 20, 0.94);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 body.theme-dark .nav-link {
-  color: #EFEAF7;
+  color: #D4D4D8;
 }
 body.theme-dark .nav-link:hover,
 body.theme-dark .nav-link.active {
-  color: var(--accent-gold);
+  color: #D4BC8B;
 }
 
+body.theme-dark .currency-pill,
 body.theme-dark .currency-pill-btn,
 body.theme-dark .user-pill-btn,
 body.theme-dark .nav-plan-btn {
-  background: #0C0811;
-  color: #F8F5FC;
-  border-color: rgba(157, 78, 221, 0.35);
+  background: #1C1C22;
+  color: #ECECEF;
+  border-color: rgba(255, 255, 255, 0.12);
 }
+body.theme-dark .currency-pill:hover,
 body.theme-dark .user-pill-btn:hover,
 body.theme-dark .nav-plan-btn:hover {
-  border-color: var(--accent-gold);
-  box-shadow: 0 0 18px rgba(157, 78, 221, 0.28);
+  background: #23232A;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
 }
 
 body.theme-dark .currency-dropdown,
 body.theme-dark .user-dropdown,
 body.theme-dark .mobile-drawer,
 body.theme-dark .plan-drawer {
-  background: #07050A;
-  color: #F8F5FC;
-  border: 1px solid rgba(157, 78, 221, 0.32);
+  background: #18181C;
+  color: #ECECEF;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
 }
 body.theme-dark .user-dropdown a,
 body.theme-dark .user-dropdown button,
 body.theme-dark .currency-dropdown-opt {
-  color: #E7E0F3;
+  color: #D4D4D8;
 }
 body.theme-dark .user-dropdown a:hover,
 body.theme-dark .user-dropdown button:hover,
-body.theme-dark .currency-dropdown-opt:hover {
-  background: rgba(157, 78, 221, 0.2);
-  color: var(--accent-gold);
+body.theme-dark .currency-dropdown-opt:hover,
+body.theme-dark .currency-dropdown-opt.active {
+  background: #25252D;
+  color: #D4BC8B;
 }
 
 body.theme-dark .manifesto-section,
@@ -3519,14 +3532,13 @@ body.theme-dark .institutional-section,
 body.theme-dark .gallery-section,
 body.theme-dark .faq-section,
 body.theme-dark .contact-section,
+body.theme-dark .story-section,
+body.theme-dark .quote-section,
+body.theme-dark .planner-section,
 body.theme-dark .dashboard-main-area,
 body.theme-dark .auth-page-wrap,
 body.theme-dark .wizard-page-wrap {
-  background: #000000;
-}
-
-body.theme-dark .dashboard-main-area {
-  background: radial-gradient(circle at top right, rgba(75, 26, 115, 0.18), transparent 45%), #000000;
+  background: #111114;
 }
 
 body.theme-dark .planner-card,
@@ -3538,6 +3550,7 @@ body.theme-dark .wizard-container,
 body.theme-dark .wizard-tour-hero,
 body.theme-dark .modal-card,
 body.theme-dark .pkg-card,
+body.theme-dark .story-card,
 body.theme-dark .mision-card,
 body.theme-dark .vision-card,
 body.theme-dark .val-item,
@@ -3546,18 +3559,19 @@ body.theme-dark .contact-info-card,
 body.theme-dark .glass-panel,
 body.theme-dark .pay-method-tab,
 body.theme-dark .yape-box-container {
-  background: #09070D !important;
-  color: #F8F5FC;
-  border: 1px solid rgba(157, 78, 221, 0.26) !important;
-  box-shadow: 0 12px 34px -10px rgba(75, 26, 115, 0.32);
+  background: #18181C !important;
+  color: #ECECEF;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
 }
 
 body.theme-dark .pkg-card:hover,
 body.theme-dark .kpi-card:hover,
+body.theme-dark .story-card:hover,
 body.theme-dark .mision-card:hover,
 body.theme-dark .vision-card:hover {
-  border-color: rgba(226, 194, 117, 0.45) !important;
-  box-shadow: 0 16px 40px -10px rgba(157, 78, 221, 0.38);
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
 body.theme-dark .book-field select,
@@ -3568,86 +3582,103 @@ body.theme-dark textarea.form-input,
 body.theme-dark .pax-counter-wrap,
 body.theme-dark .pax-input,
 body.theme-dark .otp-digit {
-  background: #030205 !important;
-  color: #FFFFFF !important;
-  border-color: rgba(157, 78, 221, 0.35) !important;
+  background: #121216 !important;
+  color: #ECECEF !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 body.theme-dark .pax-btn {
-  background: #140D1F;
-  color: var(--accent-gold);
+  background: #222229;
+  color: #D4BC8B;
 }
 
 body.theme-dark .form-input:focus,
 body.theme-dark .otp-digit:focus {
-  border-color: var(--accent-gold) !important;
-  box-shadow: 0 0 0 3px rgba(157, 78, 221, 0.28);
+  border-color: #9E7BB5 !important;
+  box-shadow: 0 0 0 2px rgba(158, 123, 181, 0.22);
+}
+
+body.theme-dark .btn-primary {
+  background: #5C2E82;
+  border-color: #5C2E82;
+  color: #FFFFFF;
+  box-shadow: none;
+}
+body.theme-dark .btn-primary:hover {
+  background: #6D3899;
+  border-color: #6D3899;
+  box-shadow: none;
+}
+body.theme-dark .btn-glow::after {
+  display: none;
 }
 
 body.theme-dark .btn-outline-dark {
-  background: #0C0811;
-  color: #F8F5FC;
-  border-color: rgba(157, 78, 221, 0.4);
+  background: #1C1C22;
+  color: #ECECEF;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 body.theme-dark .btn-outline-dark:hover {
-  border-color: var(--accent-gold);
-  color: var(--accent-gold);
+  background: #25252D;
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #D4BC8B;
 }
 
 body.theme-dark .btn-secondary {
-  background: rgba(157, 78, 221, 0.22);
-  color: var(--accent-gold);
-  border-color: rgba(226, 194, 117, 0.28);
+  background: #232129;
+  color: #D4BC8B;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 body.theme-dark .sidebar-menu-btn {
-  color: #C2B6D4;
+  color: #A1A1AA;
 }
 body.theme-dark .sidebar-menu-btn:hover,
 body.theme-dark .sidebar-menu-btn.active {
-  background: linear-gradient(90deg, rgba(110, 43, 158, 0.35), rgba(75, 26, 115, 0.14));
-  color: var(--accent-gold);
-  border-left: 3px solid var(--accent-gold);
+  background: #22202A;
+  color: #ECECEF;
+  border-left: 3px solid #9E7BB5;
 }
 
 body.theme-dark .theme-option-btn {
-  background: #050308;
-  color: #C2B6D4;
-  border-color: rgba(157, 78, 221, 0.28);
+  background: #141418;
+  color: #A1A1AA;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 body.theme-dark .theme-option-btn.active {
-  border-color: var(--accent-gold);
-  background: linear-gradient(135deg, rgba(75, 26, 115, 0.45), rgba(157, 78, 221, 0.22));
-  color: var(--accent-gold);
+  border-color: #9E7BB5;
+  background: #23202B;
+  color: #ECECEF;
 }
 
 body.theme-dark .twofa-toggle-box {
-  background: #050308;
-  border-color: rgba(157, 78, 221, 0.28);
+  background: #141418;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 body.theme-dark .filter-btn {
-  background: #09070D;
-  color: #D7CCE8;
-  border-color: rgba(157, 78, 221, 0.3);
+  background: #18181C;
+  color: #A1A1AA;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 body.theme-dark .filter-btn.active {
-  background: linear-gradient(135deg, var(--primary), #6E2B9E);
+  background: #4B2A6B;
   color: #FFFFFF;
-  border-color: var(--accent-gold);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 body.theme-dark .clean-table th {
-  color: var(--accent-gold);
-  border-bottom-color: rgba(157, 78, 221, 0.28);
+  color: #D4BC8B;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 body.theme-dark .clean-table td {
-  color: #F4EFFB;
-  border-bottom-color: rgba(157, 78, 221, 0.14);
+  color: #ECECEF;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
 }
 
 body.theme-dark .section-title,
 body.theme-dark .manifesto-title,
+body.theme-dark .story-title,
 body.theme-dark .dash-header-bar h2,
 body.theme-dark .pkg-title,
 body.theme-dark .kpi-number,
@@ -3655,31 +3686,35 @@ body.theme-dark .wizard-tour-name,
 body.theme-dark .inst-title,
 body.theme-dark .faq-question,
 body.theme-dark h1, body.theme-dark h2, body.theme-dark h3, body.theme-dark h4 {
-  color: #FFFFFF;
+  color: #F4F4F5;
 }
 
 body.theme-dark .pkg-price-soles,
 body.theme-dark .wizard-tour-rate,
-body.theme-dark .manifesto-title i {
-  color: var(--accent-gold);
+body.theme-dark .manifesto-title i,
+body.theme-dark .story-title i {
+  color: #D4BC8B;
 }
 
 body.theme-dark .inline-feedback.error {
-  background: rgba(239, 68, 68, 0.16);
+  background: rgba(185, 28, 28, 0.16);
+  border-color: rgba(248, 113, 113, 0.28);
   color: #FCA5A5;
 }
 body.theme-dark .inline-feedback.success {
-  background: rgba(16, 185, 129, 0.16);
+  background: rgba(15, 118, 110, 0.18);
+  border-color: rgba(110, 231, 183, 0.28);
   color: #6EE7B7;
 }
 body.theme-dark .inline-feedback.info {
-  background: rgba(157, 78, 221, 0.22);
-  color: var(--accent-gold);
+  background: #232129;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #D4BC8B;
 }
 
 body.theme-dark .footer-main {
-  background: radial-gradient(circle at top center, rgba(75, 26, 115, 0.28), transparent 60%), #000000;
-  border-top: 1px solid rgba(157, 78, 221, 0.35);
+  background: #0D0D10;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 /* ==========================================================================
@@ -3751,14 +3786,14 @@ body.theme-dark .footer-main {
 
 body.theme-dark .admin-toggle-row,
 body.theme-dark .admin-msg-card {
-  background: #050308;
-  border-color: rgba(157, 78, 221, 0.28);
+  background: #141418;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 body.theme-dark .admin-status-select {
-  background: #030205;
-  color: #F8F5FC;
-  border-color: rgba(157, 78, 221, 0.38);
+  background: #121216;
+  color: #ECECEF;
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .badge-danger {
@@ -3768,9 +3803,9 @@ body.theme-dark .admin-status-select {
 }
 
 body.theme-dark .badge-danger {
-  background: rgba(220, 38, 38, 0.22);
-  color: #FCA5A5;
-  border-color: rgba(248, 113, 113, 0.35);
+  background: #281B1D;
+  color: #E5989B;
+  border-color: rgba(229, 152, 155, 0.28);
 }
 
 .adm-status-chip {
@@ -3796,11 +3831,11 @@ body.theme-dark .badge-danger {
 }
 
 body.theme-dark .adm-status-chip {
-  background: #050308;
-  border-color: rgba(157, 78, 221, 0.28);
+  background: #141418;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 body.theme-dark .adm-status-chip:hover {
-  border-color: var(--accent-gold);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* ==========================================================================
@@ -3840,12 +3875,12 @@ body.theme-dark .adm-status-chip:hover {
 }
 
 body.theme-dark .password-toggle-btn {
-  color: #9F8FB8;
+  color: #A1A1AA;
 }
 
 body.theme-dark .password-toggle-btn:hover {
-  color: var(--accent-gold);
-  background: rgba(157, 78, 221, 0.22);
+  color: #D4BC8B;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 
