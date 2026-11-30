@@ -366,7 +366,12 @@ class AdminService:
             email=actor_email,
             details=f"{booking.reference_code}: {old_status} -> {st}",
         )
-        return booking.to_dict(include_pii=True)
+        result = booking.to_dict(include_pii=True)
+        if st == "cancelada" and old_status != "cancelada":
+            emailed, target = BookingService.send_cancellation_confirmation(booking, cancelled_by="admin")
+            result["cancellation_emailed"] = emailed
+            result["cancellation_email_target"] = target
+        return result
 
     @staticmethod
     def list_all_packages() -> list:

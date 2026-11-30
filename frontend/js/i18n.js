@@ -859,6 +859,8 @@ function toggleLangDropdown(e) {
   if (e) e.stopPropagation();
   const curDrop = document.getElementById('currencyDropdown');
   if (curDrop) curDrop.classList.remove('show');
+  const userDrop = document.getElementById('userDropdown');
+  if (userDrop) userDrop.classList.remove('show');
   const dropdown = document.getElementById('langDropdown');
   if (dropdown) dropdown.classList.toggle('show');
 }

@@ -101,12 +101,26 @@ function formatMoney(amountInPen, code = null) {
   return `${cur.symbol} ${converted.toFixed(2)}`;
 }
 
-function toggleCurrencyDropdown(e) {
-  if (e) e.stopPropagation();
+function closeUserDropdown() {
+  const userDrop = document.getElementById('userDropdown');
+  if (userDrop) userDrop.classList.remove('show');
+}
+
+function closeAllHeaderDropdowns() {
+  const curDrop = document.getElementById('currencyDropdown');
+  if (curDrop) curDrop.classList.remove('show');
   const langDrop = document.getElementById('langDropdown');
   if (langDrop) langDrop.classList.remove('show');
+  closeUserDropdown();
+}
+
+function toggleCurrencyDropdown(e) {
+  if (e) e.stopPropagation();
   const dropdown = document.getElementById('currencyDropdown');
-  if (dropdown) dropdown.classList.toggle('show');
+  if (!dropdown) return;
+  const willOpen = !dropdown.classList.contains('show');
+  closeAllHeaderDropdowns();
+  if (willOpen) dropdown.classList.add('show');
 }
 
 function setCurrency(code, e) {
@@ -142,10 +156,11 @@ function setCurrency(code, e) {
 }
 
 window.addEventListener('click', () => {
-  const dropdown = document.getElementById('currencyDropdown');
-  if (dropdown) dropdown.classList.remove('show');
-  const langDrop = document.getElementById('langDropdown');
-  if (langDrop) langDrop.classList.remove('show');
+  closeAllHeaderDropdowns();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllHeaderDropdowns();
 });
 
 /* ==========================================================================
@@ -464,6 +479,7 @@ function showInlineBanner(id, message, type = 'error') {
 }
 
 function navigate(rawRoute) {
+  closeAllHeaderDropdowns();
   const [viewName, queryStr] = String(rawRoute || 'home').split('?');
   const views = document.querySelectorAll('.app-view');
   views.forEach(v => v.classList.remove('active'));
@@ -640,9 +656,13 @@ function removeAvatarPhoto() {
   renderUserAvatar('', user?.name);
 }
 
-function toggleUserDropdown() {
+function toggleUserDropdown(e) {
+  if (e) e.stopPropagation();
   const d = document.getElementById('userDropdown');
-  if (d) d.classList.toggle('show');
+  if (!d) return;
+  const willOpen = !d.classList.contains('show');
+  closeAllHeaderDropdowns();
+  if (willOpen) d.classList.add('show');
 }
 
 function switchAuthTab(type) {
@@ -999,6 +1019,9 @@ async function handleResetPasswordSubmit(e) {
 }
 
 async function logout(reason = 'manual') {
+  closeAllHeaderDropdowns();
+  showInlineBanner('clientBookingsBanner', '');
+  showInlineBanner('clientFullBookingsBanner', '');
   try {
     if (getAuthToken() || getCurrentUser()) {
       await apiFetch('/auth/logout', { method: 'POST', skipAuthRedirect: true });
@@ -1596,12 +1619,25 @@ let bookingWizard = {
   accessToken: ''
 };
 
+let isBookingPaymentSubmitting = false;
+
 function startBookingFlow(pkgId) {
   const pkgs = getStoredPackages();
   const p = pkgs.find(item => item.id === Number(pkgId)) || pkgs[0];
 
   bookingWizard.package = p;
   bookingWizard.pax = 2;
+  bookingWizard.method = 'yape';
+  bookingWizard.accessToken = '';
+  isBookingPaymentSubmitting = false;
+
+  const yapeInp = document.getElementById('yapeTokenInput');
+  const plinInp = document.getElementById('plinTokenInput');
+  if (yapeInp) yapeInp.value = '';
+  if (plinInp) plinInp.value = '';
+  const procBox = document.getElementById('payProcessingBox');
+  if (procBox) procBox.style.display = 'none';
+  selectPayMethod('yape');
 
   const dateStr = getLimaTomorrowISO();
   bookingWizard.date = dateStr;
@@ -1707,6 +1743,10 @@ function goToStep(stepNum) {
 
   if (stepNum === 3) {
     renderSummaryStep();
+  } else if (stepNum === 4) {
+    const procBox = document.getElementById('payProcessingBox');
+    if (procBox) procBox.style.display = 'none';
+    selectPayMethod(bookingWizard.method || 'yape');
   }
   const container = document.querySelector('.wizard-container');
   if (container) {
@@ -1806,20 +1846,26 @@ function selectPayMethod(method) {
 }
 
 async function processPayment(methodTitle) {
+  if (isBookingPaymentSubmitting) return;
+
+  let approvalCode = 'SIM-849201';
   if (methodTitle === 'Yape') {
     const token = document.getElementById('yapeTokenInput')?.value.trim();
     if (!token || token.length < 4) {
       alert('Por favor ingresa el código o número de aprobación de Yape para validar.');
       return;
     }
+    approvalCode = token;
   } else if (methodTitle === 'Plin') {
     const token = document.getElementById('plinTokenInput')?.value.trim();
-    if (!token) {
-      alert('Por favor ingresa el número de constancia o comprobante Plin.');
+    if (!token || token.length < 4) {
+      alert('Por favor ingresa el número de constancia o comprobante Plin (mínimo 4 dígitos).');
       return;
     }
+    approvalCode = token;
   }
 
+  isBookingPaymentSubmitting = true;
   ['payBoxYape', 'payBoxCard', 'payBoxBank', 'payBoxPlin', 'payBoxPaypal'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
@@ -1827,7 +1873,7 @@ async function processPayment(methodTitle) {
   const procBox = document.getElementById('payProcessingBox');
   if (procBox) procBox.style.display = 'block';
 
-  let bookingRef = 'BGN-' + Math.floor(10000 + Math.random() * 90000);
+  let bookingRef = '';
   let finalTotalFormatted = formatMoney(bookingWizard.totalPen);
 
   let receiptEmailed = false;
@@ -1848,70 +1894,73 @@ async function processPayment(methodTitle) {
       currency: currentCurrency
     };
 
-    const headers = { 'Content-Type': 'application/json' };
-    const token = getAuthToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-
     const bRes = await apiFetch('/bookings', {
       method: 'POST',
       body: JSON.stringify(bookingPayload)
     });
-
-    if (bRes.ok) {
-      const bData = await bRes.json();
-      const bObj = bData.data || bData;
-      bookingRef = bObj.reference_code || bookingRef;
-      bookingWizard.accessToken = bObj.access_token || '';
-      if (bObj.total_formatted) finalTotalFormatted = bObj.total_formatted;
-
-      const pRes = await apiFetch('/payments/process', {
-        method: 'POST',
-        headers: bookingWizard.accessToken ? { 'X-Booking-Token': bookingWizard.accessToken } : {},
-        body: JSON.stringify({
-          reference_code: bookingRef,
-          access_token: bookingWizard.accessToken,
-          method: methodTitle.toLowerCase().replace(/\s+/g, '_'),
-          currency: currentCurrency,
-          approval_code: document.getElementById('yapeTokenInput')?.value || document.getElementById('plinTokenInput')?.value || 'SIM-849201',
-          operation_code: document.getElementById('yapeTokenInput')?.value || document.getElementById('plinTokenInput')?.value || 'SIM-849201'
-        })
-      });
-      if (pRes.ok) {
-        const pData = await parseResponseJson(pRes);
-        receiptEmailed = Boolean(pData.receipt_emailed);
-        if (pData.receipt_email_target) receiptEmailTarget = pData.receipt_email_target;
-        if (pData.voucher?.issue_date) receiptIssueDate = pData.voucher.issue_date;
-      }
+    const bData = await parseResponseJson(bRes);
+    if (!bRes.ok) {
+      throw new Error(bData.error || 'No se pudo registrar la reserva.');
     }
+
+    const bObj = bData.data || bData;
+    bookingRef = bObj.reference_code;
+    bookingWizard.accessToken = bObj.access_token || '';
+    if (bObj.total_formatted) finalTotalFormatted = bObj.total_formatted;
+
+    const pRes = await apiFetch('/payments/process', {
+      method: 'POST',
+      headers: bookingWizard.accessToken ? { 'X-Booking-Token': bookingWizard.accessToken } : {},
+      body: JSON.stringify({
+        reference_code: bookingRef,
+        access_token: bookingWizard.accessToken,
+        method: methodTitle.toLowerCase().replace(/\s+/g, '_'),
+        currency: currentCurrency,
+        approval_code: approvalCode,
+        operation_code: approvalCode
+      })
+    });
+    const pData = await parseResponseJson(pRes);
+    if (!pRes.ok) {
+      throw new Error(pData.error || 'No se pudo confirmar el pago.');
+    }
+
+    receiptEmailed = Boolean(pData.receipt_emailed);
+    if (pData.receipt_email_target) receiptEmailTarget = pData.receipt_email_target;
+    if (pData.voucher?.issue_date) receiptIssueDate = pData.voucher.issue_date;
+
+    setTimeout(() => {
+      if (procBox) procBox.style.display = 'none';
+
+      document.getElementById('vCode').innerText = bookingRef;
+      const issueEl = document.getElementById('vIssueDate');
+      if (issueEl) issueEl.innerText = receiptIssueDate;
+      document.getElementById('vName').innerText = bookingWizard.titular.name;
+      document.getElementById('vPackage').innerText = bookingWizard.package.name;
+      document.getElementById('vDate').innerText = formatLimaDate(bookingWizard.date);
+      document.getElementById('vMethod').innerText = `${methodTitle} (${currentCurrency})`;
+      document.getElementById('vTotal').innerText = finalTotalFormatted;
+
+      const emailNoticeEl = document.getElementById('vEmailNotice');
+      const emailTargetEl = document.getElementById('vEmailTarget');
+      if (emailNoticeEl && emailTargetEl) {
+        if (receiptEmailed && receiptEmailTarget) {
+          emailTargetEl.innerText = receiptEmailTarget;
+          emailNoticeEl.style.display = 'inline-flex';
+        } else {
+          emailNoticeEl.style.display = 'none';
+        }
+      }
+
+      isBookingPaymentSubmitting = false;
+      goToStep(5);
+    }, 650);
   } catch (err) {
-    console.warn('No se pudo sincronizar el comprobante en este momento:', err.message);
-  }
-
-  setTimeout(() => {
     if (procBox) procBox.style.display = 'none';
-
-    document.getElementById('vCode').innerText = bookingRef;
-    const issueEl = document.getElementById('vIssueDate');
-    if (issueEl) issueEl.innerText = receiptIssueDate;
-    document.getElementById('vName').innerText = bookingWizard.titular.name;
-    document.getElementById('vPackage').innerText = bookingWizard.package.name;
-    document.getElementById('vDate').innerText = formatLimaDate(bookingWizard.date);
-    document.getElementById('vMethod').innerText = `${methodTitle} (${currentCurrency})`;
-    document.getElementById('vTotal').innerText = finalTotalFormatted;
-
-    const emailNoticeEl = document.getElementById('vEmailNotice');
-    const emailTargetEl = document.getElementById('vEmailTarget');
-    if (emailNoticeEl && emailTargetEl) {
-      if (receiptEmailed && receiptEmailTarget) {
-        emailTargetEl.innerText = receiptEmailTarget;
-        emailNoticeEl.style.display = 'inline-flex';
-      } else {
-        emailNoticeEl.style.display = 'none';
-      }
-    }
-
-    goToStep(5);
-  }, 900);
+    selectPayMethod(bookingWizard.method || 'yape');
+    isBookingPaymentSubmitting = false;
+    alert(err.message || 'Ocurrió un error al procesar tu pago. Inténtalo nuevamente.');
+  }
 }
 
 function downloadVoucher() {
@@ -2149,11 +2198,24 @@ function openDeleteBookingModal(refCode, actionMode = 'cancel') {
   pendingDeleteAction = actionMode;
   const codeEl = document.getElementById('dbCodeLabel');
   const pkgEl = document.getElementById('dbPkgLabel');
+  const descEl = document.getElementById('dbDescLabel');
   const modal = document.getElementById('deleteBookingModal');
   const titleEl = modal?.querySelector('h3');
   const btn = document.getElementById('btnConfirmDeleteBooking');
-  if (codeEl) codeEl.innerText = refCode;
-  if (pkgEl) pkgEl.innerText = b?.package_name || 'Tour Buganvilla';
+  const safePkg = escapeHtml(b?.package_name || 'Tour Buganvilla');
+  const safeCode = escapeHtml(refCode);
+
+  if (descEl) {
+    if (actionMode === 'cancel') {
+      descEl.innerHTML = `¿Seguro que deseas cancelar tu reserva <strong id="dbCodeLabel">${safeCode}</strong> (<span id="dbPkgLabel">${safePkg}</span>)? Te enviaremos un correo confirmando la cancelación.`;
+    } else {
+      descEl.innerHTML = `¿Seguro que deseas eliminar permanentemente la reserva <strong id="dbCodeLabel">${safeCode}</strong> (<span id="dbPkgLabel">${safePkg}</span>)? Esta acción no se puede deshacer.`;
+    }
+  } else {
+    if (codeEl) codeEl.innerText = refCode;
+    if (pkgEl) pkgEl.innerText = b?.package_name || 'Tour Buganvilla';
+  }
+
   if (titleEl) {
     titleEl.innerText = actionMode === 'cancel' ? 'Cancelar Reserva' : 'Eliminar Reserva';
   }
@@ -2171,28 +2233,45 @@ function closeDeleteBookingModal() {
 
 async function confirmDeleteBooking() {
   if (!pendingDeleteRefCode) return;
+  const ref = pendingDeleteRefCode;
+  const action = pendingDeleteAction;
   const btn = document.getElementById('btnConfirmDeleteBooking');
   if (btn) {
     btn.disabled = true;
-    btn.innerText = pendingDeleteAction === 'cancel' ? 'Cancelando...' : 'Eliminando...';
+    btn.innerText = action === 'cancel' ? 'Cancelando...' : 'Eliminando...';
   }
   try {
-    const endpoint = pendingDeleteAction === 'cancel'
-      ? `/bookings/${encodeURIComponent(pendingDeleteRefCode)}/cancel`
-      : `/bookings/${encodeURIComponent(pendingDeleteRefCode)}`;
-    const method = pendingDeleteAction === 'cancel' ? 'POST' : 'DELETE';
+    const endpoint = action === 'cancel'
+      ? `/bookings/${encodeURIComponent(ref)}/cancel`
+      : `/bookings/${encodeURIComponent(ref)}`;
+    const method = action === 'cancel' ? 'POST' : 'DELETE';
     const res = await apiFetch(endpoint, { method });
     const data = await parseResponseJson(res);
     if (!res.ok) throw new Error(data.error || 'No se pudo procesar la reserva');
 
     closeDeleteBookingModal();
     await initClientDashboard();
+
+    if (action === 'cancel') {
+      const target = data.data?.cancellation_email_target;
+      const emailed = Boolean(data.data?.cancellation_emailed);
+      const msg = emailed && target
+        ? `Reserva ${ref} cancelada. Enviamos la confirmación por correo a ${target}.`
+        : `Reserva ${ref} cancelada correctamente.`;
+      showInlineBanner('clientBookingsBanner', msg, 'success');
+      showInlineBanner('clientFullBookingsBanner', msg, 'success');
+    } else {
+      const msg = `Reserva ${ref} eliminada de tu historial.`;
+      showInlineBanner('clientBookingsBanner', msg, 'success');
+      showInlineBanner('clientFullBookingsBanner', msg, 'success');
+    }
   } catch (err) {
     closeDeleteBookingModal();
+    alert(err.message || 'No se pudo procesar la reserva.');
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerText = pendingDeleteAction === 'cancel' ? 'Sí, Cancelar Reserva' : 'Sí, Eliminar Reserva';
+      btn.innerText = action === 'cancel' ? 'Sí, Cancelar Reserva' : 'Sí, Eliminar Reserva';
     }
   }
 }

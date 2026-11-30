@@ -1,9 +1,10 @@
 import urllib.parse
 from datetime import datetime, date
-from backend.models import db, Booking, TourPackage, User
+from backend.models import db, Booking, Payment, TourPackage, User
 from backend.services.currency_service import CurrencyService
+from backend.services.email_service import EmailService
 from backend.config import Config
-from backend.time_utils import today_lima
+from backend.time_utils import today_lima, format_lima_datetime
 from backend.security import (
     generate_booking_access_token,
     log_security_event,
@@ -304,6 +305,59 @@ class BookingService:
         return {"deleted": True, "reference_code": ref}
 
     @staticmethod
+    def collect_booking_recipients(booking: Booking) -> list:
+        """Collect unique lowercase email recipients associated with a booking."""
+        recipients = []
+        if booking.titular_email:
+            em = booking.titular_email.strip().lower()
+            if em:
+                recipients.append(em)
+        if booking.user and booking.user.email:
+            acct_email = booking.user.email.strip().lower()
+            if acct_email and acct_email not in recipients:
+                recipients.append(acct_email)
+        return recipients
+
+    @staticmethod
+    def send_cancellation_confirmation(booking: Booking, cancelled_by: str = "cliente") -> tuple[bool, str]:
+        """Dispatch minimalist branded cancellation email for a booking or purchased package."""
+        recipients = BookingService.collect_booking_recipients(booking)
+        if not recipients:
+            return False, ""
+
+        sym = CurrencyService.get_symbol(booking.currency)
+        amt = booking.total_currency if booking.total_currency else booking.total_amount
+        completed_pay = (
+            Payment.query
+            .filter_by(booking_id=booking.id, status="completado")
+            .order_by(Payment.id.desc())
+            .first()
+        )
+        if completed_pay:
+            pay_sym = CurrencyService.get_symbol(completed_pay.currency)
+            payment_summary = f"{completed_pay.method.upper()} · {pay_sym} {completed_pay.amount:.2f} (Op: {completed_pay.transaction_code or '--'})"
+        else:
+            payment_summary = "Reserva sin pago registrado"
+
+        payload = {
+            "reference_code": booking.reference_code,
+            "titular_name": booking.titular_name,
+            "package_name": booking.package.name if booking.package else "Experiencia Buganvilla",
+            "booking_date": booking.booking_date.strftime("%d/%m/%Y") if booking.booking_date else "--",
+            "travelers": booking.travelers,
+            "total_formatted": f"{sym} {amt:.2f}",
+            "payment_summary": payment_summary,
+            "cancelled_at": format_lima_datetime(),
+            "cancelled_by": cancelled_by,
+        }
+
+        emailed = False
+        for rcpt in recipients:
+            if EmailService.send_cancellation_email(rcpt, payload):
+                emailed = True
+        return emailed, recipients[0]
+
+    @staticmethod
     def cancel_booking(reference_code: str, actor_user_id: int, actor_email: str, actor_role: str = "cliente") -> dict:
         booking = Booking.query.filter_by(reference_code=(reference_code or "").strip()).first()
         if not booking:
@@ -312,6 +366,7 @@ class BookingService:
         BookingService._verify_owner_or_staff(booking, actor_user_id, actor_email, actor_role)
         if booking.status == "completada":
             raise ValueError("No se puede cancelar una experiencia que ya fue completada.")
+        already_cancelled = (booking.status == "cancelada")
         booking.status = "cancelada"
         db.session.commit()
 
@@ -321,4 +376,13 @@ class BookingService:
             email=actor_email,
             details=f"Reserva {booking.reference_code} cancelada automáticamente"
         )
-        return booking.to_dict(include_pii=True)
+        result = booking.to_dict(include_pii=True)
+        if not already_cancelled:
+            actor_kind = "admin" if (actor_role or "").lower() in ("admin", "operador") else "cliente"
+            emailed, target = BookingService.send_cancellation_confirmation(booking, cancelled_by=actor_kind)
+            result["cancellation_emailed"] = emailed
+            result["cancellation_email_target"] = target
+        else:
+            result["cancellation_emailed"] = False
+            result["cancellation_email_target"] = booking.titular_email or ""
+        return result

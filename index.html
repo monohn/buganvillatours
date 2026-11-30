@@ -122,22 +122,22 @@
 
         <!-- Logged In User Pill -->
         <div id="navUserBox" class="user-profile-menu" style="display: none;">
-          <button class="user-pill-btn" onclick="toggleUserDropdown()">
+          <button type="button" class="user-pill-btn" onclick="toggleUserDropdown(event)">
             <div class="user-avatar-dot" id="navAvatarLetter">U</div>
             <span id="navUserName" style="font-weight: 700; font-size: 0.9rem;">Usuario</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
           </button>
           
           <div class="user-dropdown" id="userDropdown">
-            <a href="#admin-dashboard" id="userMenuAdminLink" style="display: none;" onclick="navigate('admin-dashboard')">
+            <a href="#admin-dashboard" id="userMenuAdminLink" style="display: none;" onclick="closeUserDropdown(); navigate('admin-dashboard')">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
               Panel de Administración
             </a>
-            <a href="#client-dashboard" id="userMenuClientLink" onclick="navigate('client-dashboard')">
+            <a href="#client-dashboard" id="userMenuClientLink" onclick="closeUserDropdown(); navigate('client-dashboard')">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
               Mi Panel Cliente
             </a>
-            <button onclick="logout()">
+            <button type="button" onclick="closeUserDropdown(); logout()">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
               Cerrar Sesión
             </button>
@@ -1201,6 +1201,7 @@
 
             <!-- Tabla de Próximas Reservas -->
             <div class="dash-table-card">
+              <div id="clientBookingsBanner" class="inline-feedback" style="display: none; margin-bottom: 16px;"></div>
               <h3 style="margin-bottom: 18px; font-size: 1.2rem;">Tus Reservas Registradas</h3>
               <div style="overflow-x: auto;">
                 <table class="clean-table">
@@ -1232,6 +1233,7 @@
               </div>
             </div>
             <div class="dash-table-card">
+              <div id="clientFullBookingsBanner" class="inline-feedback" style="display: none; margin-bottom: 16px;"></div>
               <div style="overflow-x: auto;">
                 <table class="clean-table">
                   <thead>
@@ -2311,15 +2313,15 @@
     </div>
   </div>
 
-  <!-- Modal Confirmar Eliminación de Reserva -->
+  <!-- Modal Confirmar Eliminación o Cancelación de Reserva -->
   <div class="modal-overlay" id="deleteBookingModal">
     <div class="modal-card">
       <h3 style="color: #DC2626; margin-bottom: 8px;">Eliminar Reserva</h3>
-      <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px;">
+      <p id="dbDescLabel" style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px;">
         ¿Seguro que deseas eliminar permanentemente la reserva <strong id="dbCodeLabel"></strong> (<span id="dbPkgLabel"></span>)? Esta acción no se puede deshacer.
       </p>
       <div style="display: flex; gap: 10px; justify-content: center;">
-        <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeDeleteBookingModal()">Cancelar</button>
+        <button type="button" class="btn btn-outline-dark btn-sm" onclick="closeDeleteBookingModal()">Volver</button>
         <button type="button" class="btn btn-sm" id="btnConfirmDeleteBooking" style="background: #DC2626; color: #FFFFFF; border-color: #DC2626;" onclick="confirmDeleteBooking()">Sí, Eliminar Reserva</button>
       </div>
     </div>

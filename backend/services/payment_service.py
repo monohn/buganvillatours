@@ -22,6 +22,9 @@ class PaymentService:
         if not booking:
             raise ValueError(f"No se encontró la reserva con código {reference_code}.")
 
+        if booking.status == "cancelada":
+            raise ValueError("No se puede procesar el pago de una reserva cancelada.")
+
         if booking.status == "confirmada":
             existing_payment = Payment.query.filter_by(booking_id=booking.id, status="completado").first()
             if existing_payment:
@@ -141,13 +144,7 @@ class PaymentService:
         result = PaymentService.generate_voucher_response(booking, payment)
         voucher_obj = result.get("voucher", {})
 
-        recipients = []
-        if booking.titular_email:
-            recipients.append(booking.titular_email.strip().lower())
-        if booking.user and booking.user.email:
-            acct_email = booking.user.email.strip().lower()
-            if acct_email not in recipients:
-                recipients.append(acct_email)
+        recipients = BookingService.collect_booking_recipients(booking)
 
         emailed = False
         for rcpt in recipients:

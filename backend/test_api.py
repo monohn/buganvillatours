@@ -444,10 +444,14 @@ class BuganvillaBackendTestCase(unittest.TestCase):
         self.assertEqual(matched[0]["package_id"], 2)
         self.assertEqual(matched[0]["hotel_pickup"], "Plaza de Armas Ica")
 
-        # User A cancels booking -> automatically sets status to 'cancelada'
+        # User A cancels booking -> automatically sets status to 'cancelada' and sends cancellation email
         cancel_res = self.client.post(f"/api/bookings/{ref_code}/cancel", headers={"Authorization": f"Bearer {token_a}"})
         self.assertEqual(cancel_res.status_code, 200)
-        self.assertEqual(cancel_res.get_json()["data"]["status"], "cancelada")
+        cancel_data = cancel_res.get_json()["data"]
+        self.assertEqual(cancel_data["status"], "cancelada")
+        self.assertTrue(cancel_data.get("cancellation_emailed"))
+        cancel_mail = EmailService.get_last_cancellation_email(email_a)
+        self.assertEqual(cancel_mail.get("voucher_code"), ref_code)
 
         # User A deletes cancelled booking cleanly
         del_res = self.client.delete(f"/api/bookings/{ref_code}", headers={"Authorization": f"Bearer {token_a}"})
@@ -564,6 +568,112 @@ class BuganvillaBackendTestCase(unittest.TestCase):
         })
         self.assertEqual(created_adm.status_code, 201)
         self.assertEqual(created_adm.get_json()["data"]["role"], "admin")
+
+    def test_12_multiple_sequential_purchases_and_paid_cancellation_emails(self):
+        client_email = f"multi_{uuid.uuid4().hex[:8]}@viajero.pe"
+        self.client.post("/api/auth/register", json={
+            "name": "Viajero Frecuente",
+            "email": client_email,
+            "password": "Password123",
+            "phone": "+51 955 333 444"
+        })
+        cli_token = self.client.post("/api/auth/verify-code", json={
+            "email": client_email,
+            "code": EmailService.get_last_code(client_email)
+        }).get_json()["data"]["token"]
+        cli_headers = {"Authorization": f"Bearer {cli_token}"}
+
+        purchases = [
+            {"package_id": 1, "currency": "PEN", "method": "yape", "approval_code": "112233"},
+            {"package_id": 2, "currency": "PEN", "method": "tarjeta", "card_number": "4557880011229812"},
+            {"package_id": 3, "currency": "USD", "method": "paypal", "order_id": "ORD-MULTI-03"},
+        ]
+
+        ref_codes = []
+        for idx, item in enumerate(purchases, start=1):
+            b_res = self.client.post("/api/bookings", headers=cli_headers, json={
+                "package_id": item["package_id"],
+                "booking_date": (date.today() + timedelta(days=4 + idx)).strftime("%Y-%m-%d"),
+                "travelers": 2,
+                "currency": item["currency"],
+                "titular_name": "Viajero Frecuente",
+                "titular_doc": "70123456",
+                "titular_phone": "+51 955 333 444",
+                "titular_email": client_email,
+            })
+            self.assertEqual(b_res.status_code, 201)
+            b_data = b_res.get_json()["data"]
+            ref_code = b_data["reference_code"]
+            ref_codes.append(ref_code)
+
+            pay_payload = {
+                "reference_code": ref_code,
+                "access_token": b_data["access_token"],
+                "method": item["method"],
+            }
+            for k in ("approval_code", "card_number", "order_id"):
+                if k in item:
+                    pay_payload[k] = item[k]
+
+            p_res = self.client.post("/api/payments/process", headers=cli_headers, json=pay_payload)
+            self.assertEqual(p_res.status_code, 200)
+            p_json = p_res.get_json()
+            self.assertTrue(p_json["receipt_emailed"])
+            self.assertEqual(p_json["receipt_email_target"], client_email)
+
+        vouchers = EmailService.get_voucher_emails(client_email)
+        self.assertEqual(len(vouchers), 3)
+        self.assertEqual([v["voucher_code"] for v in vouchers], ref_codes)
+        self.assertEqual(len({v["subject"] for v in vouchers}), 3)
+
+        # Client cancels a paid booking (#2) -> must receive cancellation confirmation email
+        c_res = self.client.post(f"/api/bookings/{ref_codes[1]}/cancel", headers=cli_headers)
+        self.assertEqual(c_res.status_code, 200)
+        c_data = c_res.get_json()["data"]
+        self.assertEqual(c_data["status"], "cancelada")
+        self.assertTrue(c_data["cancellation_emailed"])
+        self.assertEqual(c_data["cancellation_email_target"], client_email)
+        c_mail = EmailService.get_last_cancellation_email(client_email)
+        self.assertEqual(c_mail.get("voucher_code"), ref_codes[1])
+
+        # Attempting to pay a cancelled booking must fail cleanly
+        pay_cancelled = self.client.post("/api/payments/process", headers=cli_headers, json={
+            "reference_code": ref_codes[1],
+            "method": "yape",
+            "approval_code": "445566"
+        })
+        self.assertEqual(pay_cancelled.status_code, 400)
+
+        # Admin cancels booking (#3) -> must also trigger cancellation email
+        admin_email = f"adm_cancel_{uuid.uuid4().hex[:6]}@buganvillatours.com.pe"
+        with self.app.app_context():
+            adm = User(
+                name="Admin Cancel",
+                email=admin_email,
+                role="admin",
+                is_active=True,
+                is_verified=True,
+                two_factor_enabled=True
+            )
+            adm.set_password("AdminCancel2026")
+            db.session.add(adm)
+            db.session.commit()
+
+        l_res = self.client.post("/api/auth/login", json={"email": admin_email, "password": "AdminCancel2026"})
+        ch_tok = l_res.get_json()["data"]["challenge_token"]
+        adm_token = self.client.post("/api/auth/verify-2fa", json={
+            "challenge_token": ch_tok,
+            "code": EmailService.get_last_code(admin_email)
+        }).get_json()["data"]["token"]
+
+        adm_cancel = self.client.patch(
+            f"/api/admin/bookings/{ref_codes[2]}/status",
+            headers={"Authorization": f"Bearer {adm_token}"},
+            json={"status": "cancelada"}
+        )
+        self.assertEqual(adm_cancel.status_code, 200)
+        self.assertTrue(adm_cancel.get_json()["data"].get("cancellation_emailed"))
+        self.assertEqual(EmailService.get_last_cancellation_email(client_email).get("voucher_code"), ref_codes[2])
 
 
 if __name__ == "__main__":
