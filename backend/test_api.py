@@ -211,11 +211,19 @@ class BuganvillaBackendTestCase(unittest.TestCase):
         ref_code = b_data["reference_code"]
         access_token = b_data["access_token"]
 
+        bad_yape = self.client.post("/api/payments/process", json={
+            "reference_code": ref_code,
+            "access_token": access_token,
+            "method": "yape",
+            "approval_code": "12"
+        })
+        self.assertEqual(bad_yape.status_code, 400)
+
         pay_res = self.client.post("/api/payments/process", json={
             "reference_code": ref_code,
             "access_token": access_token,
             "method": "yape",
-            "approval_code": "918273"
+            "approval_code": "918"
         })
         self.assertEqual(pay_res.status_code, 200)
         pay_json = pay_res.get_json()
@@ -223,7 +231,7 @@ class BuganvillaBackendTestCase(unittest.TestCase):
         sent_mail = EmailService.get_last_voucher_email("carla@gmail.com")
         self.assertEqual(sent_mail.get("voucher_code"), ref_code)
         voucher = pay_json["voucher"]
-        self.assertEqual(voucher["payment_details"]["approval_code"], "918273")
+        self.assertEqual(voucher["payment_details"]["approval_code"], "918")
         self.assertEqual(voucher["status"], "confirmada")
 
     def test_06_contact_submission_and_honeypot_antispam(self):
@@ -584,7 +592,7 @@ class BuganvillaBackendTestCase(unittest.TestCase):
         cli_headers = {"Authorization": f"Bearer {cli_token}"}
 
         purchases = [
-            {"package_id": 1, "currency": "PEN", "method": "yape", "approval_code": "112233"},
+            {"package_id": 1, "currency": "PEN", "method": "yape", "approval_code": "112"},
             {"package_id": 2, "currency": "PEN", "method": "tarjeta", "card_number": "4557880011229812"},
             {"package_id": 3, "currency": "USD", "method": "paypal", "order_id": "ORD-MULTI-03"},
         ]
@@ -640,7 +648,7 @@ class BuganvillaBackendTestCase(unittest.TestCase):
         pay_cancelled = self.client.post("/api/payments/process", headers=cli_headers, json={
             "reference_code": ref_codes[1],
             "method": "yape",
-            "approval_code": "445566"
+            "approval_code": "445"
         })
         self.assertEqual(pay_cancelled.status_code, 400)
 

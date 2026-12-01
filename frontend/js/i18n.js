@@ -401,6 +401,19 @@ const RAW_DICT = {
   'Reservar Experiencia': ['Book Experience', 'Reservar Experiência', 'Réserver l’Expérience', 'Erlebnis buchen'],
   'Vaciar mi selección': ['Clear my list', 'Limpar minha seleção', 'Vider ma sélection', 'Auswahl leeren'],
   'Total Estimado:': ['Estimated Total:', 'Total Estimado:', 'Total Estimé :', 'Geschätzte Summe:'],
+  'Código de Seguridad de Yape (3 dígitos):': [
+    'Yape Security Code (3 digits):',
+    'Código de Segurança do Yape (3 dígitos):',
+    'Code de Sécurité Yape (3 chiffres) :',
+    'Yape-Sicherheitscode (3 Ziffern):'
+  ],
+  'Ingresa el código de seguridad de 3 dígitos que muestra Yape al confirmar tu yapeo.': [
+    'Enter the 3-digit security code shown by Yape when confirming your payment.',
+    'Digite o código de segurança de 3 dígitos exibido no Yape ao confirmar seu pagamento.',
+    'Saisissez le code de sécurité à 3 chiffres affiché par Yape lors de la confirmation.',
+    'Geben Sie den 3-stelligen Sicherheitscode ein, der bei der Yape-Bestätigung angezeigt wird.'
+  ],
+  'Validar Pago con Yape': ['Confirm Yape Payment', 'Validar Pagamento com Yape', 'Valider le Paiement Yape', 'Yape-Zahlung bestätigen'],
   'Resumen Operativo': ['Operations Overview', 'Resumo Operacional', 'Aperçu Opérationnel', 'Betriebsübersicht'],
   'Reservas': ['Bookings', 'Reservas', 'Réservations', 'Buchungen'],
   'Paquetes y Precios': ['Packages & Pricing', 'Pacotes e Preços', 'Forfaits et Tarifs', 'Pakete & Preise'],

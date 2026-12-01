@@ -45,18 +45,17 @@ class PaymentService:
 
         # 1. YAPE (BCP)
         if method == "yape":
-            token = str(payment_data.get("approval_code") or payment_data.get("token") or "").strip()
-            if not token or len(token) < 4:
-                raise ValueError("Debe ingresar el código de aprobación de Yape (4 a 6 dígitos).")
-            if not re.match(r"^\d+$", token):
-                raise ValueError("El código de aprobación de Yape debe contener únicamente números.")
+            token = str(payment_data.get("security_code") or payment_data.get("approval_code") or payment_data.get("token") or "").strip()
+            if not token or not re.match(r"^\d{3}$", token):
+                raise ValueError("Debe ingresar el código de seguridad de Yape (3 dígitos numéricos).")
 
             approval_code = token
-            transaction_code = f"YAPE-{token.zfill(6)}-{random.randint(1000, 9999)}"
+            transaction_code = f"YAPE-{token}-{random.randint(1000, 9999)}"
             gateway_meta = {
                 "gateway": "Yape BCP Instant API Simulator",
                 "phone_holder": Config.YAPE_HOLDER,
                 "yape_number": Config.YAPE_NUMBER,
+                "security_code": approval_code,
                 "verification_status": "APPROVED",
                 "currency": currency,
                 "timestamp": now_lima().isoformat()

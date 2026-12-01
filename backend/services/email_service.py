@@ -377,7 +377,7 @@ class EmailService:
                 ("Fecha de salida", tour_date),
                 ("Viajeros", f"{travelers_count} persona(s)"),
                 ("Punto de recojo", hotel_pickup),
-                ("Método / Operación", f"{method} · {transaction_code} (Aprob: {approval_code})"),
+                ("Método / Operación", f"{method} · {transaction_code} (Cód: {approval_code})"),
                 ("Emisión", issue_date),
             ],
             highlight_row=("Total pagado", total_paid, "#5C2E82"),
@@ -400,7 +400,7 @@ class EmailService:
             f"Viajeros: {travelers_count}\n"
             f"Punto de Recojo: {hotel_pickup}\n"
             f"Método de Pago: {method}\n"
-            f"Operación: {transaction_code} (Aprobación: {approval_code})\n"
+            f"Operación: {transaction_code} (Cód: {approval_code})\n"
             f"Total Pagado: {total_paid}\n\n"
             f"Gracias por viajar con {company_name}."
         )

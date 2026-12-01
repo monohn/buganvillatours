@@ -1850,9 +1850,9 @@ async function processPayment(methodTitle) {
 
   let approvalCode = 'SIM-849201';
   if (methodTitle === 'Yape') {
-    const token = document.getElementById('yapeTokenInput')?.value.trim();
-    if (!token || token.length < 4) {
-      alert('Por favor ingresa el código o número de aprobación de Yape para validar.');
+    const token = document.getElementById('yapeTokenInput')?.value.trim() || '';
+    if (!/^\d{3}$/.test(token)) {
+      alert('Por favor ingresa el código de seguridad de Yape (3 dígitos numéricos).');
       return;
     }
     approvalCode = token;
